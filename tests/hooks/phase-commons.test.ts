@@ -18,8 +18,9 @@ const CLI_PATH = join(import.meta.dir, '../../cli/index.ts');
 async function runHook(
   cwd: string,
   prompt: string,
+  hook = 'phase-commons',
 ): Promise<{ stdout: string; exitCode: number }> {
-  const proc = Bun.spawn(['bun', 'run', CLI_PATH, 'hook', 'phase-commons'], {
+  const proc = Bun.spawn(['bun', 'run', CLI_PATH, 'hook', hook], {
     cwd,
     stdin: 'pipe',
     stdout: 'pipe',
@@ -84,20 +85,41 @@ describe('phase-commons hook', () => {
     const { stdout } = await runHook(testDir, '/manifold:m2-tension test-feature');
     const output = parseOutput(stdout);
     expect(output).not.toBeNull();
-    expect(output.additionalContext).toBeDefined();
-    expect(output.additionalContext).toContain('MANIFOLD PHASE CONTEXT');
+    expect(output.hookSpecificOutput.additionalContext).toBeDefined();
+    expect(output.hookSpecificOutput.additionalContext).toContain('MANIFOLD PHASE CONTEXT');
+  });
+
+  test('uses the shape Claude Code reads (top-level additionalContext is dropped)', async () => {
+    const { stdout } = await runHook(testDir, '/manifold:m2-tension test-feature');
+    const output = parseOutput(stdout);
+    expect(output.hookSpecificOutput.hookEventName).toBe('UserPromptSubmit');
+    expect(output.additionalContext).toBeUndefined();
+  });
+
+  test('interaction rules are injected once: enforcer is silent when phase-commons speaks', async () => {
+    const phase = await runHook(testDir, '/manifold:m2-tension test-feature', 'prompt-enforcer');
+    expect(phase.stdout).toBe('');
+    const other = await runHook(testDir, 'just a regular question', 'prompt-enforcer');
+    expect(parseOutput(other.stdout).hookSpecificOutput.additionalContext).toContain(
+      'AskUserQuestion',
+    );
+  });
+
+  test('smart delta: m4 loads constraint statements, since the main loop generates', async () => {
+    const { stdout } = await runHook(testDir, '/manifold:m4-generate test-feature');
+    expect(parseOutput(stdout).hookSpecificOutput.additionalContext).toContain('## Constraints');
   });
 
   test('includes feature name and phase', async () => {
     const { stdout } = await runHook(testDir, '/manifold:m2-tension test-feature');
     const output = parseOutput(stdout);
-    expect(output.additionalContext).toContain('test-feature');
-    expect(output.additionalContext).toContain('CONSTRAINED');
+    expect(output.hookSpecificOutput.additionalContext).toContain('test-feature');
+    expect(output.hookSpecificOutput.additionalContext).toContain('CONSTRAINED');
   });
 
   test('includes constraint summary', async () => {
     const { stdout } = await runHook(testDir, '/manifold:m2-tension test-feature');
-    const ctx = parseOutput(stdout).additionalContext;
+    const ctx = parseOutput(stdout).hookSpecificOutput.additionalContext;
     expect(ctx).toContain('B:1');
     expect(ctx).toContain('T:2');
     expect(ctx).toContain('3 total');
@@ -105,7 +127,7 @@ describe('phase-commons hook', () => {
 
   test('includes shared directives', async () => {
     const { stdout } = await runHook(testDir, '/manifold:m2-tension test-feature');
-    const ctx = parseOutput(stdout).additionalContext;
+    const ctx = parseOutput(stdout).hookSpecificOutput.additionalContext;
     expect(ctx).toContain('DIRECTIVES');
     expect(ctx).toContain('manifold validate');
     expect(ctx).toContain('AskUserQuestion');
@@ -113,14 +135,14 @@ describe('phase-commons hook', () => {
 
   test('smart delta: m2 references Constraints section from MD', async () => {
     const { stdout } = await runHook(testDir, '/manifold:m2-tension test-feature');
-    const ctx = parseOutput(stdout).additionalContext;
+    const ctx = parseOutput(stdout).hookSpecificOutput.additionalContext;
     expect(ctx).toContain('## Constraints');
     expect(ctx).not.toContain('## Required Truths');
   });
 
   test('smart delta: m4 references Required Truths and Solution Space', async () => {
     const { stdout } = await runHook(testDir, '/manifold:m4-generate test-feature');
-    const ctx = parseOutput(stdout).additionalContext;
+    const ctx = parseOutput(stdout).hookSpecificOutput.additionalContext;
     expect(ctx).toContain('Required Truths');
     expect(ctx).toContain('Solution Space');
   });
@@ -146,14 +168,14 @@ describe('phase-commons hook', () => {
   test('handles m-status without feature (all features)', async () => {
     const { stdout } = await runHook(testDir, '/manifold:m-status');
     const output = parseOutput(stdout);
-    expect(output.additionalContext).toContain('Active manifolds');
-    expect(output.additionalContext).toContain('test-feature');
+    expect(output.hookSpecificOutput.additionalContext).toContain('Active manifolds');
+    expect(output.hookSpecificOutput.additionalContext).toContain('test-feature');
   });
 
   test('handles flags after feature name', async () => {
     const { stdout } = await runHook(testDir, '/manifold:m4-generate test-feature --option=A');
     const output = parseOutput(stdout);
-    expect(output.additionalContext).toContain('test-feature');
+    expect(output.hookSpecificOutput.additionalContext).toContain('test-feature');
   });
 
   test('completes within 5 seconds', async () => {

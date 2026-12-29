@@ -109,13 +109,13 @@ if (result.status === 2) {
     ].join('\n'),
   };
 
-  console.log(JSON.stringify(output));
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', ...output } }));
 } else if (result.status === 0) {
   // Validation passed — optionally confirm
   const output = {
     additionalContext: `✅ Manifold schema validation passed for "${feature}".`,
   };
-  console.log(JSON.stringify(output));
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', ...output } }));
 }
 
 process.exit(0);
