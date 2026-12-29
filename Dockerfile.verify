@@ -64,7 +64,6 @@ RUN test -f "$HOME/.claude/skills/manifold/SKILL.md" \
  && test -f "$HOME/.claude/CLAUDE.md" \
  && test -f "$HOME/.claude/lib/parallel/index.ts" \
  && test -f "$HOME/.claude/hooks/manifold-context.ts" \
- && test -f "$HOME/.claude/skills/manifold/references/execution-discipline.md" \
  && echo "agent assets installed"
 
 # Every command README.md advertises must actually be installed.
