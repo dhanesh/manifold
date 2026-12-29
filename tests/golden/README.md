@@ -119,6 +119,24 @@ bun tests/golden/harness.ts reduce-context-rot \
     --phases m3,m4,m5 --budget 20 --out run-1-resumed.json
 ```
 
+### Compare two versions of the skills
+
+Score a prompt change before keeping it. Run m0–m3 once, give each version its own copy of
+that sandbox, and let each one run m4 and m5. m5 is the quality check: fewer tokens only
+count if coverage holds. Expect up to $24 for one repetition at the cap (typically about
+half), and use 2–3 repetitions, because m4 varies a lot between runs.
+
+```bash
+git worktree add /tmp/manifold-before <commit-before-the-change>
+bun tests/golden/harness.ts reduce-context-rot --phases m0,m1,m2,m3 --keep-sandbox --out /tmp/setup.json
+S=$(bun -e 'console.log(require("/tmp/setup.json").sandbox)')
+cp -r "$S" /tmp/before && cp -r "$S" /tmp/after
+bun tests/golden/harness.ts reduce-context-rot --phases m4,m5 --sandbox /tmp/before \
+    --plugin-dir /tmp/manifold-before/plugin --out /tmp/before.json
+bun tests/golden/harness.ts reduce-context-rot --phases m4,m5 --sandbox /tmp/after --out /tmp/after.json
+bun tests/golden/compare-runs.ts /tmp/before.json /tmp/after.json
+```
+
 ### Harness design
 
 - `tests/golden/harness.ts` — runs the m0→m5 sequence in a sandboxed temp dir

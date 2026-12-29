@@ -30,9 +30,9 @@ import { tmpdir } from "os";
 import { parse as parseYaml } from "yaml";
 import { extractSignature, type Signature } from "./signature";
 import { compareSignatures, type Diff, type ToleranceMap } from "./compare";
+import { extractUsage, type RunUsage } from "./usage";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const pluginDir = join(repoRoot, "plugin");
 const fixturesDir = join(repoRoot, "tests/golden/fixtures");
 const goldenDir = join(repoRoot, "tests/golden/goldens");
 
@@ -153,6 +153,8 @@ interface PhaseResult {
   cost_usd: number;
   duration_ms: number;
   num_turns: number;
+  // Tokens across every model the phase used, subagents included.
+  usage?: RunUsage;
   result: string;
   error?: string;
   // Observed phase field in the on-disk manifold after the subprocess returned.
@@ -166,6 +168,8 @@ interface HarnessRun {
   feature: string;
   started_at: string;
   sandbox: string;
+  model: string;
+  plugin_dir: string;
   phases: PhaseResult[];
   signature: Signature | null;
   diffs: Diff[] | null;
@@ -178,7 +182,9 @@ async function runPhase(
   spec: PhaseSpec,
   feature: string,
   outcome: string,
-  sandbox: string
+  sandbox: string,
+  model: string,
+  pluginDir: string
 ): Promise<PhaseResult> {
   const prompt = spec.prompt(feature, outcome);
   const args = [
@@ -188,7 +194,7 @@ async function runPhase(
     "--dangerously-skip-permissions",
     "--no-session-persistence",
     "--max-budget-usd", String(spec.maxUsd),
-    "--model", "claude-opus-4-7",
+    "--model", model,
     "--disallowedTools", "AskUserQuestion",
     "--append-system-prompt", HARNESS_SYSTEM_APPEND,
   ];
@@ -250,6 +256,7 @@ async function runPhase(
     cost_usd: parsed.total_cost_usd ?? 0,
     duration_ms: parsed.duration_ms ?? duration_ms,
     num_turns: parsed.num_turns ?? 0,
+    usage: extractUsage(parsed),
     result: typeof parsed.result === "string" ? parsed.result.slice(0, 2000) : "",
     error: isError
       ? (parsed.result ?? stderr.slice(-500))
@@ -278,7 +285,7 @@ function loadGolden(feature: string): Signature | null {
 function parseArgs(argv: string[]) {
   const feature = argv[2];
   if (!feature || feature.startsWith("--")) {
-    throw new Error("usage: bun tests/golden/harness.ts <fixture> [--phases m0,m1] [--budget N] [--keep-sandbox] [--sandbox <dir>] [--out path]");
+    throw new Error("usage: bun tests/golden/harness.ts <fixture> [--phases m0,m1] [--budget N] [--keep-sandbox] [--sandbox <dir>] [--model id] [--plugin-dir <dir>] [--out path]");
   }
   const opts = {
     feature,
@@ -287,6 +294,9 @@ function parseArgs(argv: string[]) {
     keepSandbox: false,
     sandbox: null as string | null,
     out: null as string | null,
+    model: "claude-opus-4-7",
+    // Point at another checkout's plugin/ to score a different version of the skills.
+    pluginDir: join(repoRoot, "plugin"),
   };
   for (let i = 3; i < argv.length; i++) {
     const a = argv[i];
@@ -294,6 +304,8 @@ function parseArgs(argv: string[]) {
     else if (a === "--budget") opts.budget = Number(argv[++i]);
     else if (a === "--keep-sandbox") opts.keepSandbox = true;
     else if (a === "--sandbox") opts.sandbox = argv[++i];
+    else if (a === "--model") opts.model = argv[++i];
+    else if (a === "--plugin-dir") opts.pluginDir = resolve(argv[++i]);
     else if (a === "--out") opts.out = argv[++i];
   }
   return opts;
@@ -323,7 +335,13 @@ async function main() {
   } else {
     sandbox = mkdtempSync(join(tmpdir(), "manifold-harness-"));
     // Skills rely on git being available; init a throwaway repo.
-    await Bun.spawn(["git", "init", "-q"], { cwd: sandbox }).exited;
+    // m4 needs a feature branch and a base commit to diff its review against.
+    await Bun.spawn(["git", "init", "-q", "-b", "harness"], { cwd: sandbox }).exited;
+    await Bun.spawn(
+      ["git", "-c", "user.name=harness", "-c", "user.email=harness@example.invalid",
+        "commit", "-q", "--allow-empty", "-m", "harness base"],
+      { cwd: sandbox }
+    ).exited;
   }
 
   console.log(`Harness run`);
@@ -337,11 +355,11 @@ async function main() {
   const runStart = Date.now();
   for (const spec of phases) {
     process.stdout.write(`  ${spec.name} … `);
-    const r = await runPhase(spec, fixture.feature, fixture.outcome, sandbox);
+    const r = await runPhase(spec, fixture.feature, fixture.outcome, sandbox, opts.model, opts.pluginDir);
     results.push(r);
     const status = r.success ? "ok  " : "FAIL";
     const phaseInfo = r.observed_phase ? ` phase=${r.observed_phase}` : "";
-    console.log(`${status}  cost=$${r.cost_usd.toFixed(3)}  dur=${(r.duration_ms / 1000).toFixed(1)}s  turns=${r.num_turns}${phaseInfo}`);
+    console.log(`${status}  cost=$${r.cost_usd.toFixed(3)}  dur=${(r.duration_ms / 1000).toFixed(1)}s  turns=${r.num_turns}  subagents=${r.usage?.subagents ?? "?"}${phaseInfo}`);
     if (!r.success) {
       console.log(`      error: ${r.error}`);
       break;
@@ -361,6 +379,8 @@ async function main() {
     feature: fixture.feature,
     started_at: new Date(runStart).toISOString(),
     sandbox,
+    model: opts.model,
+    plugin_dir: opts.pluginDir,
     phases: results,
     signature,
     diffs,
