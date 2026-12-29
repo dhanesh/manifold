@@ -49,7 +49,9 @@ describe('install.sh references', () => {
   test('REFERENCE_FILES lists every shipped reference', () => {
     const { out } = bash(`${functions} printf '%s\\n' "\${REFERENCE_FILES[@]}"`);
     expect(out.trim().split('\n').sort()).toEqual(
-      readdirSync(join(install, 'commands/references')).sort(),
+      (readdirSync(join(install, 'commands/references'), { recursive: true }) as string[])
+        .filter((f) => f.endsWith('.md'))
+        .sort(),
     );
   });
 

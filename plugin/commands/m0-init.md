@@ -7,7 +7,7 @@ argument-hint: "<feature-name> [--template=auth|crud|payment|api|pm/feature-laun
 
 Initialize a new constraint manifold for a feature.
 
-> **Discipline:** This command follows [`references/execution-discipline.md`](references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
+> **Discipline:** This command follows [`references/execution-discipline.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
 
 ## Schema Compliance
 

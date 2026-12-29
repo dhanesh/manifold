@@ -7,7 +7,7 @@ argument-hint: "<feature-name> [--resolve]"
 
 Surface and resolve constraint conflicts. A "tension" is when two requirements compete -- satisfying one makes satisfying the other harder.
 
-> **Discipline:** This command follows [`references/execution-discipline.md`](references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
+> **Discipline:** This command follows [`references/execution-discipline.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
 
 > **Plain Language**: "Which requirements conflict, and how do we balance them?"
 

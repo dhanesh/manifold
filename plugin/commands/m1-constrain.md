@@ -7,7 +7,7 @@ argument-hint: "<feature-name>"
 
 Interview-driven constraint discovery across 5 categories.
 
-> **Discipline:** This command follows [`references/execution-discipline.md`](references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
+> **Discipline:** This command follows [`references/execution-discipline.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
 
 ## Scope Guard
 

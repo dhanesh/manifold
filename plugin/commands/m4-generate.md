@@ -58,7 +58,7 @@ which is what makes per-task review possible. See the Coordinator Model section.
 `m4-generate` runs as a coordinator. It dispatches subagents; it does not write
 artifacts directly. The main session stays a thin coordination context. Four
 subagent roles, all driven by templates in
-[`references/subagent-prompts/`](references/subagent-prompts/):
+[`references/subagent-prompts/`](${CLAUDE_PLUGIN_ROOT}/commands/references/subagent-prompts/):
 
 | Role | Template | Responsibility |
 |------|----------|----------------|
@@ -278,7 +278,7 @@ review — choose parallel only when speed outweighs that.
 
 ## Execution Instructions
 
-> Read [`references/execution-discipline.md`](references/execution-discipline.md)
+> Read [`references/execution-discipline.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/execution-discipline.md)
 > before starting. The Iron Law of verification, the never-start-on-`main`
 > rule, and the generator status protocol all apply to this phase.
 
@@ -308,7 +308,7 @@ final reviewer (Phase 3) diffs `BASE_SHA..HEAD`.
 For each task, IN ORDER — never two generators at once. (Default path — skipped if the user opted into `/manifold:parallel` in STEP 0-B.)
 
 9. Dispatch a generator subagent using the
-   [`references/subagent-prompts/generator.md`](references/subagent-prompts/generator.md)
+   [`references/subagent-prompts/generator.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/subagent-prompts/generator.md)
    template. Fill placeholders with the constraint text from `.manifold/<feature>.md`,
    the target artifact paths (per Artifact Placement Rules), and the task
    description. Pick the model per the Coordinator Model tiering. The subagent
@@ -316,12 +316,12 @@ For each task, IN ORDER — never two generators at once. (Default path — skip
 10. Handle the returned `STATUS:` line per the protocol in
     `references/execution-discipline.md`.
 11. On `DONE`, dispatch a manifold reviewer using
-    [`references/subagent-prompts/manifold-reviewer.md`](references/subagent-prompts/manifold-reviewer.md).
+    [`references/subagent-prompts/manifold-reviewer.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/subagent-prompts/manifold-reviewer.md).
     If `NON_COMPLIANT`, re-dispatch the same generator to fix the listed issues,
     then re-review. Repeat until `COMPLIANT` — if still `NON_COMPLIANT` after 3
     rounds, escalate to the user via `AskUserQuestion`.
 12. Then dispatch a code-quality reviewer using
-    [`references/subagent-prompts/code-quality-reviewer.md`](references/subagent-prompts/code-quality-reviewer.md).
+    [`references/subagent-prompts/code-quality-reviewer.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/subagent-prompts/code-quality-reviewer.md).
     If `CHANGES_REQUESTED`, re-dispatch the generator to fix all Critical and
     Important issues, then re-review. Repeat until `APPROVED` — if still
     `CHANGES_REQUESTED` after 3 rounds, escalate to the user via `AskUserQuestion`.
@@ -331,7 +331,7 @@ For each task, IN ORDER — never two generators at once. (Default path — skip
 ### Phase 3: Final Pass
 
 14. After all tasks, dispatch a final reviewer using
-    [`references/subagent-prompts/final-reviewer.md`](references/subagent-prompts/final-reviewer.md)
+    [`references/subagent-prompts/final-reviewer.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/subagent-prompts/final-reviewer.md)
     over the full `BASE_SHA..HEAD` diff. On `CHANGES_REQUESTED`, re-dispatch
     generators to fix the issues, then re-run the final reviewer.
 
