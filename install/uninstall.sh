@@ -131,6 +131,14 @@ uninstall_gemini() {
         fi
     fi
 
+    # Remove shared references
+    if [[ -d "$base_dir/manifold/references" ]]; then
+        rm -rf "$base_dir/manifold/references"
+        rmdir "$base_dir/manifold" 2>/dev/null || true
+        print_success "Removed references"
+        ((removed++))
+    fi
+
     # Remove hooks
     local hooks_dir="$base_dir/hooks"
     if [[ -f "$hooks_dir/manifold-context.ts" ]]; then
