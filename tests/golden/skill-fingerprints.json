@@ -46,8 +46,8 @@
   },
   {
     "path": "install/commands/m4-generate.md",
-    "sha256": "ae3c2876b94733335d0f7b50e3493fc35c4e7b23bd17f32297a368ce99d4cf29",
-    "bytes": 18823
+    "sha256": "c32f54d04126c71883945c273d432f3cb39e18cddb77bc140a02d44593aca861",
+    "bytes": 18782
   },
   {
     "path": "install/commands/m4-prd.md",

@@ -27,7 +27,7 @@ Forward reasoning                    Backward from outcome
 | `/manifold:m1-constrain <feature>` | CONSTRAINED | Interview-driven constraint discovery |
 | `/manifold:m2-tension <feature>` | TENSIONED | Surface conflicts (trade-offs) between constraints |
 | `/manifold:m3-anchor <feature>` | ANCHORED | Backward reasoning from outcome |
-| `/manifold:m4-generate <feature>` | GENERATED | Coordinate subagents to generate all artifacts, with in-loop review |
+| `/manifold:m4-generate <feature>` | GENERATED | Generate all artifacts in one agent loop, then one independent review |
 | `/manifold:m4-prd <feature>` | - | Generate PRD document (PM workflow) |
 | `/manifold:m4-stories <feature>` | - | Generate user stories with acceptance criteria (PM workflow) |
 | `/manifold:m5-verify <feature>` | VERIFIED | Validate against constraints |
@@ -37,7 +37,7 @@ Forward reasoning                    Backward from outcome
 | `/manifold:m-quick <feature>` | - | **Light mode**: 3-phase workflow for simple changes |
 | `/manifold:parallel` | - | Execute tasks in parallel worktrees |
 
-**m4-generate runs as a subagent coordinator.** Rather than generating artifacts in the main session, it derives per-artifact tasks and dispatches a fresh *generator* subagent for each, followed by two-stage review — a *manifold reviewer* (constraint compliance, full literal scope) then a *code-quality reviewer* — with fix loops, then a final whole-implementation review. The subagent prompt templates live in `install/commands/references/subagent-prompts/`. The shared `install/commands/references/execution-discipline.md` reference — the verification Iron Law, red-flag tables, and the generator status protocol — is linked by every workflow command.
+**m4-generate runs as a single agent loop.** The session that read the manifold generates every artifact itself, task by task, checking each task against the command's Review Checklist. One read-only reviewer subagent then reviews the whole diff in a fresh context. Add a subagent only when it earns its own context (independent verification, or research that reads far more than it returns), and brief it by file path. The shared `install/commands/references/execution-discipline.md` reference — the verification Iron Law and red-flag tables — is linked by every workflow command.
 
 ### Phase Progression
 

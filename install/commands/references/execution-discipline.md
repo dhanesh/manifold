@@ -40,14 +40,3 @@ Skipping any step is claiming, not verifying.
 Never generate or modify feature artifacts on `main` / `master`. Confirm the
 working branch first. If on `main`, create a feature branch and STOP until the
 user agrees.
-
-## Generator Status Protocol
-
-A subagent dispatched by a coordinator reports exactly one status line:
-
-| Status | Coordinator response |
-|---|---|
-| `DONE` | Proceed to review. |
-| `DONE_WITH_CONCERNS` | Read the concerns. Address correctness/scope concerns before review; note observations and proceed. |
-| `NEEDS_CONTEXT` | Supply the missing context, then re-dispatch. |
-| `BLOCKED` | Diagnose: supply more context, re-dispatch with a more capable model, split the task, or escalate to the user. Never re-dispatch the same model unchanged. |

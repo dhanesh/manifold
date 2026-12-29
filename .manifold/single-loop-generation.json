@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dhanesh/manifold/main/install/manifold-structure.schema.json",
+  "schema_version": 3,
+  "feature": "single-loop-generation",
+  "phase": "GENERATED",
+  "mode": "light",
+  "constraints": {
+    "business": [
+      {
+        "id": "B1",
+        "type": "invariant"
+      }
+    ],
+    "technical": [
+      {
+        "id": "T1",
+        "type": "boundary"
+      },
+      {
+        "id": "T2",
+        "type": "invariant"
+      }
+    ],
+    "user_experience": [],
+    "security": [
+      {
+        "id": "S1",
+        "type": "invariant"
+      }
+    ],
+    "operational": [
+      {
+        "id": "O1",
+        "type": "goal"
+      }
+    ]
+  },
+  "tensions": [],
+  "anchors": {
+    "required_truths": []
+  },
+  "iterations": [],
+  "convergence": {
+    "status": "IN_PROGRESS"
+  }
+}
