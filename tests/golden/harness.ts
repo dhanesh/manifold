@@ -413,9 +413,14 @@ async function main() {
   let signature: Signature | null = null;
   let diffs: Diff[] | null = null;
   if (existsSync(join(manifoldDir, `${fixture.feature}.json`))) {
-    signature = extractSignature(manifoldDir, fixture.feature, fixture.must_have_keywords ?? []);
-    const golden = loadGolden(fixture.feature);
-    if (golden) diffs = compareSignatures(golden, signature, fixture.tolerance ?? {});
+    // The phases are already paid for: a manifold too broken to score must not lose their record.
+    try {
+      signature = extractSignature(manifoldDir, fixture.feature, fixture.must_have_keywords ?? []);
+      const golden = loadGolden(fixture.feature);
+      if (golden) diffs = compareSignatures(golden, signature, fixture.tolerance ?? {});
+    } catch (err) {
+      console.error(`Could not score the manifold: ${err}`);
+    }
   }
 
   const run: HarnessRun = {
