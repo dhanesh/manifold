@@ -5,6 +5,13 @@ All notable changes to Manifold will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.35.6](https://github.com/dhanesh/manifold/compare/v2.35.5...v2.35.6) (2026-12-30)
+
+### Bug Fixes
+
+* **install:** ship the shared references with script installs ([47011ce](https://github.com/dhanesh/manifold/commit/47011ce2cdd3a0344826d16f581a079f2724f06e))
+* **plugin:** make reference links in plugin commands openable ([3aae692](https://github.com/dhanesh/manifold/commit/3aae692abf232c0d326873c7ee6434324d15fb6a))
+
 ## [2.35.5](https://github.com/dhanesh/manifold/compare/v2.35.4...v2.35.5) (2026-10-10)
 
 ### Bug Fixes
