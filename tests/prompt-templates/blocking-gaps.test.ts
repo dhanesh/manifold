@@ -1,0 +1,58 @@
+/**
+ * m3 prevents blocking gaps, m4 closes them, m5 counts them, all by one definition.
+ *
+ * Satisfies: zero-blocking-gaps B1 (closed before the run ends), B2 (never hidden),
+ * T2 (one definition), T3 (provable before build)
+ */
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+const read = (f: string) => readFileSync(join(process.cwd(), 'install', 'commands', f), 'utf-8');
+const rules = read('references/blocking-gaps.md');
+const m3 = read('m3-anchor.md');
+const m4 = read('m4-generate.md');
+const m5 = read('m5-verify.md');
+
+describe('zero blocking gaps', () => {
+  // @constraint T2
+  test('m3, m4 and m5 all use the shared definition', () => {
+    for (const phase of [m3, m4, m5]) expect(phase).toContain('](references/blocking-gaps.md)');
+  });
+
+  // @constraint T3
+  test('evidence narrower than its constraint is caught before build and in review', () => {
+    expect(m3).toContain('could the constraint still be false?');
+    expect(m4).toContain('narrower than its constraint');
+    expect(rules).toContain('evidence covers less than the statement says');
+  });
+
+  // @constraint T3
+  test('m3 lists scope from disk and settles human checks before generation', () => {
+    expect(m3).toContain('**Covers:**');
+    expect(m3).toContain('List the scope from disk');
+    expect(m3).toContain('Settle human checks now');
+    expect(m3.indexOf('then run the Proof Check')).toBeLessThan(m3.indexOf('Set phase to ANCHORED'));
+  });
+
+  // @constraint B1
+  test('m4 runs the evidence and closes gaps before it sets GENERATED', () => {
+    expect(m4).toContain('--verify-evidence --execute');
+    expect(m4).not.toContain("(m5's job)");
+    expect(m4.indexOf('### Phase 3: Close Blocking Gaps')).toBeLessThan(m4.indexOf('Set phase to `GENERATED`'));
+  });
+
+  // @constraint B1
+  test('gaps m5 finds have a command that closes them', () => {
+    expect(m5).toContain('/manifold:m4-generate <feature> --gaps');
+    expect(m4).toContain('`--gaps` closes what m5 found');
+  });
+
+  // @constraint B2
+  test('zero cannot be reached by hiding a gap', () => {
+    expect(rules).toContain('Never reach zero by relabelling a gap');
+    expect(rules).toContain('Only their yes sets `VERIFIED`');
+    expect(m4).toContain('With no answer, the gap stays blocking');
+    expect(m5).toContain('Do not soften a gap to reach zero');
+  });
+});

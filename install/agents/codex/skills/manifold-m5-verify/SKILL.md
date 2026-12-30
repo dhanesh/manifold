@@ -19,7 +19,7 @@ Verify ALL artifacts against ALL constraints.
 - Modify source files, test files, or any files outside `.manifold/`
 - Auto-fix gaps — only REPORT them with actionable descriptions
 
-**Gaps are FINDINGS, not work orders.** Document gaps in the verification matrix and gap list. The user decides whether to fix them. **After creating/updating .verify.json: display verification matrix, list gaps, suggest next step, STOP.**
+**Gaps are FINDINGS, not work orders.** Document gaps in the verification matrix and gap list. The user decides whether to fix them; `/manifold:m4-generate <feature> --gaps` closes the blocking ones. **After creating/updating .verify.json: display verification matrix, list gaps, suggest next step, STOP.**
 
 > **Discipline:** This command follows [`references/execution-discipline.md`](references/execution-discipline.md) — the Iron Law of verification (no SATISFIED claim without fresh evidence) and the Red Flags below.
 
@@ -44,9 +44,7 @@ Verify ALL artifacts against ALL constraints.
 |------|---------|
 | `--strict` | Fail on any gaps |
 | `--actions` | Generate copy-paste executable actions for gaps (v2) |
-| `--verify-evidence` | Verify concrete evidence for required truths (v3) |
-| `--run-tests` | Execute test evidence verification (requires --verify-evidence) (v3) |
-| `--execute` | Run configured test_runner subprocess (v3.1). Requires `.manifold/config.json` with `test_runner` |
+| `--verify-evidence`, `--run-tests`, `--execute` | Accepted for compatibility. m5 always verifies evidence and runs its tests |
 | `--levels` | Show satisfaction level breakdown: DOCUMENTED / IMPLEMENTED / TESTED / VERIFIED (v3.1) |
 
 ## Verification Matrix
@@ -74,6 +72,8 @@ Every constraint is checked across four artifact dimensions:
 **Default:** INVARIANTs must be ✓ in Code + Test. BOUNDARIEs must be ✓ in Code. GOALs can be ◐ or ✓.
 
 **Strict (`--strict`):** All constraints must be ✓ across all applicable artifacts. No ◐ allowed.
+
+**Blocking or not:** [`references/blocking-gaps.md`](references/blocking-gaps.md) decides, not judgment. Read it before listing gaps. Each gap cites the constraint's words or the evidence ID it fails; without either it is a non-blocking observation. Do not soften a gap to reach zero, and do not add requirements the manifold does not state.
 
 ## SATISFIED Floor (evidence minimum)
 
@@ -145,13 +145,13 @@ Evidence items can declare `test_tier`: `unit`, `integration`, or `e2e`. Constra
 
 ## Evidence Verification (v3)
 
-With `--verify-evidence`, each required truth's evidence is checked:
+Each required truth's evidence is checked on every run, tests included, because no invariant can be `✓` without a test that ran. `manifold verify <feature> --verify-evidence --execute` does it in one call when `test_runner` is configured.
 
 | Type | Verification Method |
 |------|---------------------|
 | `file_exists` | Check file exists on disk |
 | `content_match` | Grep for pattern in file content |
-| `test_passes` | Run test and check exit code (requires `--run-tests`) |
+| `test_passes` | Run test and check exit code |
 | `metric_value` | Check runtime metric meets threshold |
 | `manual_review` | Skip (requires human verification) |
 
@@ -281,8 +281,9 @@ GAPS IDENTIFIED:
 Gap G1: B2 (95% success) - Missing load test validating success rate
 Gap G2: T1 (<200ms) - Missing performance test measuring p99 latency
 
-VERIFICATION RESULT: PARTIAL (2 gaps)
+VERIFICATION RESULT: PARTIAL (2 gaps, 1 blocking: G2)
 Updated: .manifold/payment-retry.verify.json
+Next: /manifold:m4-generate payment-retry --gaps
 ```
 
 ## verify.json Output
@@ -303,8 +304,9 @@ Verification writes `.manifold/<feature>.verify.json`:
       "goals": { "satisfied": 3, "total": 5, "percentage": 60 },
       "boundaries": { "satisfied": 2, "total": 3, "percentage": 67 }
     },
+    "blocking_gaps": 0,
     "gaps": [
-      { "id": "G1", "constraint": "T2", "issue": "No test coverage", "action": "Add load test in integration.test.ts" }
+      { "id": "G1", "constraint": "T2", "blocking": false, "kind": "missing_work", "fails": "10K concurrent retries", "issue": "No test coverage", "action": "Add load test in integration.test.ts" }
     ]
   }
 }
@@ -321,8 +323,8 @@ Verification writes `.manifold/<feature>.verify.json`:
 5. Scan all artifacts for constraint references (`// Satisfies: B1`)
 6. Build verification matrix comparing declared vs actual coverage
 7. Calculate coverage percentages by type and artifact
-8. Identify specific gaps with actionable items
-9. **If `--verify-evidence`**: verify evidence for each required truth (file_exists, content_match, test_passes if `--run-tests`, metric_value, manual_review)
+8. Verify evidence for each required truth, and run its tests yourself: m4's recorded statuses are claims
+9. Identify specific gaps with actionable items. Set `blocking`, `kind` and `fails` on each, and `blocking_gaps` to the blocking count
 10. Compute satisfaction levels by propagating evidence from RTs via `maps_to` mappings
 11. **If `--levels`**: display satisfaction level breakdown per constraint
 12. **If `--actions`**: generate executable actions for each gap
@@ -330,7 +332,7 @@ Verification writes `.manifold/<feature>.verify.json`:
 14. Record iteration in JSON `iterations[]` and calculate convergence status
 15. **Update `.manifold/<feature>.verify.json`** with full results
 16. Capture drift baseline via `manifold drift <feature> --update`
-17. Set phase to VERIFIED in JSON (or keep GENERATED if gaps exist)
+17. Set phase to VERIFIED in JSON (or keep GENERATED while a blocking gap is open; with `--strict`, any gap)
 
 ### Linking Validation
 

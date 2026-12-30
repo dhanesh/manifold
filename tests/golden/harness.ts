@@ -31,7 +31,7 @@ import { parse as parseYaml } from "yaml";
 import { extractSignature, type Signature } from "./signature";
 import { compareSignatures, type Diff, type ToleranceMap } from "./compare";
 import {
-  extractUsage, findResult, parseEvents, partialUsage, satisfiedConstraints,
+  extractUsage, findResult, parseEvents, partialUsage, satisfiedConstraints, blockingGaps,
   type RunUsage, type Satisfied,
 } from "./usage";
 
@@ -177,6 +177,8 @@ interface PhaseResult {
   gaps_found?: boolean;
   // m5 only: constraints its report calls satisfied.
   satisfied?: Satisfied;
+  // m5 only: the number to drive to zero.
+  blocking_gaps?: number;
 }
 
 interface HarnessRun {
@@ -272,9 +274,12 @@ async function runPhase(
     !phase_advanced && report !== null && existsSync(report) && statSync(report).mtimeMs >= started - 1000; // file clocks are coarse
   const postConditionFailed = !isError && !phase_advanced && !gaps_found;
   let satisfied: Satisfied | undefined;
+  let blocking_gaps: number | undefined;
   if (phase_advanced || gaps_found) {
     try {
-      satisfied = report ? satisfiedConstraints(JSON.parse(readFileSync(report, "utf-8"))) : undefined;
+      const parsedReport = report ? JSON.parse(readFileSync(report, "utf-8")) : undefined;
+      satisfied = satisfiedConstraints(parsedReport);
+      blocking_gaps = blockingGaps(parsedReport);
     } catch {}
   }
   return {
@@ -282,6 +287,7 @@ async function runPhase(
     success: !isError && (phase_advanced || gaps_found),
     gaps_found,
     satisfied,
+    blocking_gaps,
     cost_usd: parsed.total_cost_usd ?? 0,
     duration_ms: parsed.duration_ms ?? duration_ms,
     num_turns: parsed.num_turns ?? 0,

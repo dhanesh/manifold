@@ -272,6 +272,7 @@ COMMAND_FILES=(
 
 # Shared references the commands link to (install/commands/references/)
 REFERENCE_FILES=(
+    "blocking-gaps.md"
     "execution-discipline.md"
     "recursive-decomposition.md"
 )

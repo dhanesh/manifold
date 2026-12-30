@@ -76,6 +76,16 @@ export function satisfiedConstraints(report: any): Satisfied | undefined {
   };
 }
 
+/** Blocking gaps left at the end of the run. Undefined when the report does not say. */
+export function blockingGaps(report: any): number | undefined {
+  const v = report?.verification ?? report;
+  const n = v?.blocking_gaps ?? report?.blocking_gaps;
+  if (typeof n === "number") return n;
+  const gaps = v?.gaps;
+  if (!Array.isArray(gaps) || gaps.some((g) => typeof g?.blocking !== "boolean")) return undefined;
+  return gaps.filter((g) => g.blocking).length;
+}
+
 /** `modelUsage` covers subagents; the top-level `usage` may not, so it is not used. */
 export function extractUsage(parsed: any): RunUsage | undefined {
   if (!parsed?.modelUsage) return undefined;

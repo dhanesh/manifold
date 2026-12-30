@@ -137,12 +137,7 @@ Retries are idempotent via transaction idempotency keys.
 
 > **REQUIRED**: Every iteration MUST have `number`, `phase`, `timestamp`, and `result` (string). Omitting `result` fails schema validation.
 
-**Evidence Types** (v3):
-- `file_exists` - Verify file exists on disk
-- `content_match` - Grep for pattern in file
-- `test_passes` - Run test and check exit code
-- `metric_value` - Check runtime metric threshold
-- `manual_review` - Requires human verification
+**Evidence Types** (v3): `file_exists` (on disk), `content_match` (grep), `test_passes` (run it), `metric_value` (runtime threshold), `manual_review` (a person decides).
 
 ## Usage
 
@@ -246,9 +241,7 @@ RT-1: Can distinguish transient from permanent failures  ← OUTCOME [rel=0.95 c
 RT-2: Retries are idempotent                             ← OUTCOME [rel=1.0  conf=1.0]  [gap: no idempotency]
 RT-3: Retry state persists across failures               ← RT-2    [rel=0.85 conf=0.9]  [gap: in-memory only]
 RT-4: Downstream services recoverable before budget exhausts ← OUTCOME [rel=0.7 conf=0.7]  [gap: no circuit breaker]
-  (note: "client-side exponential backoff" was considered but is one helpful option, not a
-   necessary truth — it lives in solution space below, not as an RT. Pruning it keeps the tree
-   honestly high-scored rather than padding it with a conf-0.4 edge.)
+  (note: "client-side exponential backoff" is one helpful option, not a necessary truth — it lives in solution space.)
 
 SOLUTION SPACE:
   Option A: Client-side backoff     — satisfies RT-4      [TWO_WAY]
@@ -274,12 +267,22 @@ RECOMMENDATION: Option C  →  Next: /manifold:m4-generate payment-retry --optio
 6. Each truth becomes an RT-N (Required Truth)
 7. Identify gaps between current state and requirement
 8. Generate 2-4 solution options
-9. Recommend best option with rationale
+9. Recommend best option with rationale, then run the Proof Check below
 10. **Update TWO files:**
    - `.manifold/<feature>.json` — Add required truths to `anchors.required_truths` with id, status, maps_to, `parent`, `relevance`, `confidence`
    - `.manifold/<feature>.md` — Add `### RT-1: Title` + statement + gap under `## Required Truths`
 11. Set phase to ANCHORED in JSON
 12. **Run `manifold validate <feature>`** -- fix any errors before showing results. Format lock: if `.json` exists, never create/update `.yaml`.
+
+### Proof Check (MANDATORY)
+
+Settle now how each required truth will be proven. A requirement nobody can prove, or whose scope nobody listed, comes back as a blocking gap in m5. See [`references/blocking-gaps.md`](references/blocking-gaps.md).
+
+1. **Compare each constraint with its evidence.** Ask: "If only this evidence passed, could the constraint still be false?" If yes, widen the evidence, never the reading of the constraint. "All hooks" is not proven by a check on prompt hooks. A statement about behaviour needs evidence that exercises the behaviour, awkward inputs included, not one that reads the source text.
+2. **List the scope from disk.** When a constraint says "all", "every", "each", or names a group ("phase files", "agents"), search the repo and write the full list under its RT in the Markdown as `**Covers:** path, path, ...`. Include variants of the same thing (other agents' copies, PM commands, helper commands). Do not list from memory. If it is unclear whether an item is in scope, ask.
+3. **Give every RT evidence that can pass before m5 ends.** Every RT that maps to an INVARIANT needs a `test_passes` item. Evidence must not depend on phase `VERIFIED`, production traffic, or a later release.
+4. **Settle human checks now.** For each `manual_review` item, ask via `AskUserQuestion`: replace it with an automated check (recommend this when one can prove the same statement), or keep it, in which case the user gives a verdict during m4.
+5. **Look for requirements that cannot all hold.** If a tension's resolution covers less than a constraint says, the two conflict: ask the user which one stands, and update the other.
 
 ### Solution-Tension Validation
 
@@ -292,6 +295,7 @@ After selecting the recommended option, validate it against m2's tensions. For e
 | "I'll forward-plan the steps" | m3 reasons backward: ask what must be TRUE for the outcome. |
 | "One required truth is enough" | Decompose until truths are concrete and verifiable. |
 | "Skip evidence on the truths" | Every required truth needs at least one evidence item. |
+| "Someone can review that at the end" | That is a blocking gap you already know about. Settle it in the Proof Check. |
 | "A flat list of truths is fine" | The tree is a *map*: every RT needs a `parent` + `relevance` + `confidence` edge. |
 | "Mark everything confidence 1.0" | Calibrate — over-confident edges are a defect; spread the scores honestly. |
 

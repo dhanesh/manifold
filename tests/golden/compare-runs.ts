@@ -25,6 +25,7 @@ export function phaseRows(before: any, after: any): Row[] {
     // m5's verdict. Fewer tokens only count if this holds.
     ["satisfied", before.satisfied?.satisfied ?? null, after.satisfied?.satisfied ?? null],
     ["  of constraints", before.satisfied?.total ?? null, after.satisfied?.total ?? null],
+    ["blocking gaps", before.blocking_gaps ?? null, after.blocking_gaps ?? null],
   ];
 }
 
