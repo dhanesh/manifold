@@ -60,7 +60,7 @@ Reply with only a JSON array, one object per question:
 
 - "brief": the brief answers it. Copy the supporting words exactly into "quote", from one line.
 - "judgement": a choice about design, wording or priority that needs no fact from you. Pick the option that best serves the product. When options are offered, use the label of the one you pick, and add a condition if you have one.
-- "not_covered": the brief does not say, and it asks for a fact, a number, money, access, a person, or an approval. Never guess these.
+- "not_covered": the brief does not say, and it asks for a fact, a number, money, access, a person, or an approval. Never guess these. Asking to go on after a tool, a file write or a permission was refused is asking for an approval.
 
 You have seen no code, file or test result. If asked to confirm that something works or was reviewed, use "not_covered".
 Do not agree to weaken or drop a requirement unless the brief says so.

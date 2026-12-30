@@ -19,6 +19,10 @@ OUT="${1:-$(dirname "$SRC")/out}"
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 die() { echo "NOT STARTED: $*"; exit 1; }
 
+# Claude Code does not let a run started from a Claude session skip permission prompts, so every
+# write would fail after the first phase is paid for.
+[ -z "$CLAUDECODE$CLAUDE_CODE_BRIDGE_CHILD_HELD_TO_AUTO" ] ||
+  die "this is a Claude session. Open a normal terminal and run it there."
 for c in claude bun git; do command -v $c >/dev/null || die "$c is not on PATH."; done
 [ -e "$OUT/started" ] && die "a run already started here ($(cat "$OUT/started")). This script never retries."
 [ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -gt 3000000 ] || die "less than 3 GB of disk is free."
