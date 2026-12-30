@@ -24,13 +24,16 @@
  *   bun tests/golden/harness.ts reduce-context-rot --phases m0,m1 --budget 3
  */
 
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from "fs";
 import { join, resolve } from "path";
 import { tmpdir } from "os";
 import { parse as parseYaml } from "yaml";
 import { extractSignature, type Signature } from "./signature";
 import { compareSignatures, type Diff, type ToleranceMap } from "./compare";
-import { extractUsage, type RunUsage } from "./usage";
+import {
+  extractUsage, findResult, parseEvents, partialUsage, satisfiedConstraints,
+  type RunUsage, type Satisfied,
+} from "./usage";
 
 const repoRoot = resolve(import.meta.dir, "../..");
 const fixturesDir = join(repoRoot, "tests/golden/fixtures");
@@ -96,6 +99,9 @@ interface PhaseSpec {
   // subprocess returns. If it doesn't, the model narrated the work without
   // writing it — a silent failure we want to surface loudly.
   expectedPhase: string;
+  // m5 deliberately stays at GENERATED when it finds gaps. Writing this file proves it ran,
+  // so that outcome is recorded as gaps_found instead of a failed run.
+  writes?: string;
 }
 
 const PHASES: PhaseSpec[] = [
@@ -130,8 +136,10 @@ const PHASES: PhaseSpec[] = [
   {
     name: "m4",
     prompt: (f) => `/manifold:m4-generate ${f}`,
-    maxUsd: 8.0,
-    timeoutMs: 1_500_000,
+    // The coordinator version of m4 was still on its second task at 25 minutes, and the
+    // single-loop version used $7.42. Tighter limits cut off the runs they should score.
+    maxUsd: 16.0,
+    timeoutMs: 3_600_000,
     expectedPhase: "GENERATED",
   },
   {
@@ -140,6 +148,7 @@ const PHASES: PhaseSpec[] = [
     maxUsd: 4.0,
     timeoutMs: 600_000,
     expectedPhase: "VERIFIED",
+    writes: ".verify.json",
   },
 ];
 
@@ -151,6 +160,8 @@ interface PhaseResult {
   phase: string;
   success: boolean;
   cost_usd: number;
+  // False when the run was killed before Claude Code reported a cost: unknown, not free.
+  cost_known?: boolean;
   duration_ms: number;
   num_turns: number;
   // Tokens across every model the phase used, subagents included.
@@ -162,6 +173,10 @@ interface PhaseResult {
   // subprocess-succeeded but left state unchanged.
   observed_phase?: string;
   phase_advanced?: boolean;
+  // m5 only: it ran, wrote its report, and kept GENERATED because gaps remain.
+  gaps_found?: boolean;
+  // m5 only: constraints its report calls satisfied.
+  satisfied?: Satisfied;
 }
 
 interface HarnessRun {
@@ -189,7 +204,8 @@ async function runPhase(
   const prompt = spec.prompt(feature, outcome);
   const args = [
     "-p", prompt,
-    "--output-format", "json",
+    "--output-format", "stream-json",
+    "--verbose",
     "--plugin-dir", pluginDir,
     "--dangerously-skip-permissions",
     "--no-session-persistence",
@@ -206,7 +222,9 @@ async function runPhase(
     stderr: "pipe",
   });
 
+  let timedOut = false;
   const timeout = setTimeout(() => {
+    timedOut = true;
     try { proc.kill(); } catch {}
   }, spec.timeoutMs);
 
@@ -216,20 +234,20 @@ async function runPhase(
   clearTimeout(timeout);
   const duration_ms = Date.now() - started;
 
-  let parsed: any = null;
-  try {
-    // claude --output-format=json emits a single JSON object on stdout.
-    const trimmed = stdout.trim();
-    parsed = JSON.parse(trimmed);
-  } catch (err) {
+  const events = parseEvents(stdout);
+  const parsed = findResult(events);
+  if (!parsed) {
+    const why = timedOut ? `killed at the ${spec.timeoutMs / 1000}s limit` : "no result event";
     return {
       phase: spec.name,
       success: false,
       cost_usd: 0,
+      cost_known: false,
       duration_ms,
       num_turns: 0,
+      usage: partialUsage(events),
       result: stdout.slice(-500),
-      error: `failed to parse JSON output. stderr: ${stderr.slice(-500)}`,
+      error: `${why}. stderr: ${stderr.slice(-500)}`,
     };
   }
 
@@ -249,10 +267,21 @@ async function runPhase(
     } catch {}
   }
 
-  const postConditionFailed = !isError && !phase_advanced;
+  const report = spec.writes ? join(sandbox, ".manifold", feature + spec.writes) : null;
+  const gaps_found =
+    !phase_advanced && report !== null && existsSync(report) && statSync(report).mtimeMs >= started - 1000; // file clocks are coarse
+  const postConditionFailed = !isError && !phase_advanced && !gaps_found;
+  let satisfied: Satisfied | undefined;
+  if (phase_advanced || gaps_found) {
+    try {
+      satisfied = report ? satisfiedConstraints(JSON.parse(readFileSync(report, "utf-8"))) : undefined;
+    } catch {}
+  }
   return {
     phase: spec.name,
-    success: !isError && phase_advanced,
+    success: !isError && (phase_advanced || gaps_found),
+    gaps_found,
+    satisfied,
     cost_usd: parsed.total_cost_usd ?? 0,
     duration_ms: parsed.duration_ms ?? duration_ms,
     num_turns: parsed.num_turns ?? 0,
@@ -359,7 +388,9 @@ async function main() {
     results.push(r);
     const status = r.success ? "ok  " : "FAIL";
     const phaseInfo = r.observed_phase ? ` phase=${r.observed_phase}` : "";
-    console.log(`${status}  cost=$${r.cost_usd.toFixed(3)}  dur=${(r.duration_ms / 1000).toFixed(1)}s  turns=${r.num_turns}  subagents=${r.usage?.subagents ?? "?"}${phaseInfo}`);
+    const cost = r.cost_known === false ? "unknown" : `$${r.cost_usd.toFixed(3)}`;
+    const gaps = r.gaps_found ? " (gaps found)" : "";
+    console.log(`${status}  cost=${cost}  dur=${(r.duration_ms / 1000).toFixed(1)}s  turns=${r.num_turns}  subagents=${r.usage?.subagents ?? "?"}${phaseInfo}${gaps}`);
     if (!r.success) {
       console.log(`      error: ${r.error}`);
       break;

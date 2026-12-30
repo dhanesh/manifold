@@ -11,14 +11,20 @@ import { readFileSync } from "fs";
 
 type Row = [label: string, before: number | null, after: number | null];
 
+/** A killed run reports no cost. That is unknown, not free. */
+const cost = (p: any): number | null => (p.cost_known === false ? null : p.cost_usd);
+
 export function phaseRows(before: any, after: any): Row[] {
   return [
-    ["cost (USD)", before.cost_usd, after.cost_usd],
+    ["cost (USD)", cost(before), cost(after)],
     ["duration (s)", before.duration_ms / 1000, after.duration_ms / 1000],
     ["input tokens", before.usage?.input_tokens ?? null, after.usage?.input_tokens ?? null],
     ["  of which cached", before.usage?.cache_read_tokens ?? null, after.usage?.cache_read_tokens ?? null],
     ["output tokens", before.usage?.output_tokens ?? null, after.usage?.output_tokens ?? null],
     ["subagents", before.usage?.subagents ?? null, after.usage?.subagents ?? null],
+    // m5's verdict. Fewer tokens only count if this holds.
+    ["satisfied", before.satisfied?.satisfied ?? null, after.satisfied?.satisfied ?? null],
+    ["  of constraints", before.satisfied?.total ?? null, after.satisfied?.total ?? null],
   ];
 }
 
@@ -46,5 +52,8 @@ if (import.meta.main) {
     if (!a) continue;
     console.log(`${b.phase}  before: ${b.success ? "ok" : "FAIL"}  after: ${a.success ? "ok" : "FAIL"}`);
     for (const row of phaseRows(b, a)) console.log(formatRow(row));
+    if (b.usage?.partial || a.usage?.partial) {
+      console.log("  One side was killed early: its token counts are a floor, so ignore the change column.");
+    }
   }
 }
