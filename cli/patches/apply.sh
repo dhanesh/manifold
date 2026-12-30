@@ -20,7 +20,8 @@ fi
 # Apply via sed: remove node rendering block from before edges, add it after edges
 # This is idempotent — checks for the original pattern before applying
 if grep -q "for (const node of graph.nodes)" "$TARGET"; then
-  cd "$PATCH_DIR/.." && patch -p1 --no-backup-if-mismatch -s < "$PATCH_DIR/beautiful-mermaid+0.1.3.patch" 2>/dev/null
+  # --batch: never prompt. The output is hidden, so a question would look like a hang.
+  cd "$PATCH_DIR/.." && patch -p1 --batch --no-backup-if-mismatch -s < "$PATCH_DIR/beautiful-mermaid+0.1.3.patch" 2>/dev/null
   if [ $? -eq 0 ]; then
     echo "beautiful-mermaid z-order fix applied"
   else

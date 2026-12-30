@@ -17,7 +17,18 @@ for c in claude bun git; do command -v $c >/dev/null || die "$c is not on PATH."
 [ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -gt 3000000 ] || die "less than 3 GB of disk is free."
 claude auth status 2>/dev/null | grep -q '"authMethod": *"claude.ai"' || die "Claude Code is not signed in with a subscription."
 [ -z "$(git -C "$SRC" status --porcelain)" ] || die "$SRC has local changes."
-(cd "$SRC" && bun install --frozen-lockfile >/dev/null 2>&1) || die "bun install failed in $SRC."
+
+# Install scripts only patch diagram drawing and set up git hooks, and one can wait for input
+# nobody sees. Skip them, show the output, and give up after 5 minutes (macOS has no `timeout`).
+echo "Installing packages (at most 5 minutes)..."
+(cd "$SRC" && exec bun install --frozen-lockfile --ignore-scripts </dev/null) &
+INSTALL=$!
+for ((i = 0; i < ${INSTALL_LIMIT:-300}; i++)); do kill -0 $INSTALL 2>/dev/null || break; sleep 1; done
+if kill -0 $INSTALL 2>/dev/null; then
+  kill $INSTALL; sleep 2; kill -9 $INSTALL 2>/dev/null
+  die "bun install did not finish in time in $SRC."
+fi
+wait $INSTALL || die "bun install failed in $SRC."
 
 # The hooks and m4 call `manifold` from PATH. Put this checkout's CLI first, for this run only.
 mkdir -p "$OUT/bin" "$OUT/work" || die "cannot write to $OUT."
