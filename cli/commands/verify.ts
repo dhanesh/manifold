@@ -72,7 +72,10 @@ export function registerVerifyCommand(program: Command): void {
     .option('--artifacts', 'Verify generated artifacts exist')
     .option('--strict', 'Require all artifacts and coverage')
     .option('--verify-evidence', 'Verify concrete evidence for required truths (v3)')
-    .option('--run-tests', 'Execute test evidence verification (requires --verify-evidence)')
+    .option(
+      '--run-tests',
+      'Check that named tests exist, without running them (requires --verify-evidence)'
+    )
     .option('--execute', 'Run configured test_runner subprocess for test evidence (GAP-01)')
     .option(
       '--levels',
@@ -472,12 +475,8 @@ function printVerificationOutput(
     if ((e.failed > 0 || e.pending > 0) && !options.json) {
       println();
       for (const r of e.results) {
-        const icon = r.passed ? '✓' : r.evidence.status === 'PENDING' ? '⏳' : '✗';
-        const colorFn = r.passed
-          ? style.success
-          : r.evidence.status === 'PENDING'
-            ? style.dim
-            : style.error;
+        const icon = r.passed ? '✓' : r.pending ? '⏳' : '✗';
+        const colorFn = r.passed ? style.success : r.pending ? style.dim : style.error;
         println(`    ${colorFn(icon)} [${r.evidence.type}] ${r.message}`);
       }
     }

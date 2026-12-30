@@ -21,6 +21,8 @@ export interface VerificationResult {
   passed: boolean;
   message: string;
   duration_ms: number;
+  /** Not checked (skipped, or needs a human). Not the same as checked and failed. */
+  pending?: boolean;
 }
 
 export interface VerificationReport {
@@ -156,9 +158,17 @@ class ContentMatchVerifier implements EvidenceVerifier {
   }
 }
 
+/** Arguments that select one test by name. Runners disagree on the flag. */
+function testNameArgs(runner: string, testName: string): string[] {
+  if (/\b(bun|jest|vitest)\b/.test(runner)) {
+    return ['-t', testName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')];
+  }
+  return ['--filter', testName];
+}
+
 /**
- * Verify test passes (runs actual test)
- * Only runs when explicitly requested (--run-tests)
+ * Verify test passes
+ * --run-tests looks for the test in its file, --execute runs it
  */
 class TestPassesVerifier implements EvidenceVerifier {
   private runTests: boolean;
@@ -174,10 +184,11 @@ class TestPassesVerifier implements EvidenceVerifier {
   async verify(e: Evidence, projectRoot: string): Promise<VerificationResult> {
     const start = Date.now();
 
-    if (!this.runTests) {
+    if (!this.runTests && !this.executeTests) {
       return {
         evidence: e,
         passed: false,
+        pending: true,
         message: 'Test verification skipped (use --run-tests to enable)',
         duration_ms: Date.now() - start,
       };
@@ -194,9 +205,16 @@ class TestPassesVerifier implements EvidenceVerifier {
       };
     }
 
-    // If --execute and config has test_runner, spawn actual test process
-    if (this.executeTests && this.config?.test_runner) {
-      return this.executeTestRunner(e, projectRoot);
+    // --execute never falls back to the text check below: finding a test is not running it
+    if (this.executeTests) {
+      if (this.config?.test_runner) return this.executeTestRunner(e, projectRoot);
+      return {
+        evidence: e,
+        passed: false,
+        pending: true,
+        message: `Test not run: set test_runner in .manifold/config.json (${e.path})`,
+        duration_ms: Date.now() - start,
+      };
     }
 
     // Fallback: verify the test file exists and contains the test name
@@ -240,7 +258,7 @@ class TestPassesVerifier implements EvidenceVerifier {
 
       // Add filter for specific test name if available
       if (testName) {
-        cmdArgs.push('--filter', testName);
+        cmdArgs.push(...testNameArgs(runner, testName));
       }
       cmdArgs.push(e.path);
 
@@ -282,6 +300,7 @@ class ManualReviewVerifier implements EvidenceVerifier {
     return {
       evidence: e,
       passed: e.status === 'VERIFIED',
+      pending: e.status !== 'VERIFIED',
       message:
         e.status === 'VERIFIED'
           ? `Manually verified by ${e.verified_by || 'unknown'} at ${e.verified_at || 'unknown time'}`
@@ -367,20 +386,10 @@ export async function verifyAllEvidence(
 
   // Calculate summary (mutually exclusive categories)
   const verified = results.filter((r) => r.passed).length;
-  const stale = results.filter((r) => !r.passed && r.evidence.status === 'STALE').length;
-  const pending = results.filter(
-    (r) =>
-      !r.passed &&
-      r.evidence.status !== 'STALE' &&
-      (r.evidence.type === 'test_passes' || r.evidence.type === 'manual_review')
-  ).length;
-  const failed = results.filter(
-    (r) =>
-      !r.passed &&
-      r.evidence.status !== 'STALE' &&
-      r.evidence.type !== 'test_passes' &&
-      r.evidence.type !== 'manual_review'
-  ).length;
+  // An old STALE label never excuses a check that ran just now and failed
+  const stale = results.filter((r) => r.pending && r.evidence.status === 'STALE').length;
+  const pending = results.filter((r) => r.pending && r.evidence.status !== 'STALE').length;
+  const failed = results.filter((r) => !r.passed && !r.pending).length;
 
   const report: VerificationReport = {
     timestamp: new Date().toISOString(),
