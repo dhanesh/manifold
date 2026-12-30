@@ -211,6 +211,8 @@ async function runPhase(
     "--verbose",
     "--plugin-dir", pluginDir,
     "--dangerously-skip-permissions",
+    // Permission prompts are off, so keep the person's own connectors out of reach.
+    "--strict-mcp-config",
     "--no-session-persistence",
     "--max-budget-usd", String(spec.maxUsd),
     "--model", model,
