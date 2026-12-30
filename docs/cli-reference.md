@@ -120,7 +120,7 @@ manifold verify payment-retry --strict                     # Require 100% covera
 | `--artifacts` | boolean | false | Verify generated artifact files exist |
 | `--strict` | boolean | false | Require all artifacts and 100% coverage |
 | `--verify-evidence` | boolean | false | Verify evidence for required truths (v3) |
-| `--run-tests` | boolean | false | Check that each named test exists in its file, without running it (requires `--verify-evidence`) |
+| `--run-tests` | boolean | false | Check that each named test exists in its file, without running it (requires `--verify-evidence`). Evidence recorded as `FAILED` still exits `2` |
 | `--execute` | boolean | false | Run each named test with `test_runner` from `.manifold/config.json` (requires `--verify-evidence`). A failing or missing test exits `2` |
 
 **Exit codes:** `0` pass, `1` error, `2` verification failure

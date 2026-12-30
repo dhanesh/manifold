@@ -262,6 +262,15 @@ test('bad', () => expect(1).toBe(2));
   });
 
   // @constraint T1
+  test('finding a test by name does not clear a recorded failure', async () => {
+    const report = await verifyAllEvidence(
+      [{ type: 'test_passes', path: 'mix.test.ts', status: 'FAILED', test_name: 'bad' }],
+      { runTests: true, projectRoot: TEST_DIR }
+    );
+    expect(report).toMatchObject({ verified: 0, failed: 1 });
+  });
+
+  // @constraint T1
   test('manifold verify --execute exits 2 when a test fails', () => {
     writeFileSync(
       join(MANIFOLD_DIR, 'x.json'),

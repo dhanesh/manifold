@@ -70,8 +70,8 @@ only when it earns its own context.
 | Review the whole diff | **one reviewer subagent**, read-only | Independence: it judges the work without seeing how it was produced |
 | Research that reads far more than it returns (roughly 20k+ tokens of code, logs, or docs) | **read-only subagent**, optional | Its reading is discarded; it returns only conclusions with `file:line` |
 
-Brief every subagent by **path**, not by pasted content. Give the reviewer the
-most capable model available.
+Brief every subagent by **path**, not by pasted content. The reviewer uses this
+session's model unless the user asks for another.
 
 ## Example
 
@@ -342,26 +342,26 @@ the same definition, so a gap you leave here is one m5 will report.
 13. **Prove it.** Fill the `evidence` arrays, then run the full test suite and
     `manifold verify <feature> --verify-evidence --execute` (`test_runner` must be
     set in `.manifold/config.json`; add it if missing). Record each item's status
-    from what you saw, never from what you expect.
+    from what you saw. A truth is `SATISFIED` only if no constraint it maps to could still be false with this evidence passing.
 14. **Review it.** Dispatch ONE reviewer subagent with a read-only agent type (e.g. `Explore`),
     so it cannot edit what it judges. Its prompt contains: the paths
     `.manifold/<feature>.json`, `.manifold/<feature>.md` and `blocking-gaps.md`, the
     range `BASE_SHA..HEAD`, the Review Checklist above, and this contract — "Check
     every constraint, invariants first, against its full statement, and every
     `Covers:` path, including files the diff does not touch. Try to break each one:
-    run or trace a case the tests leave out, and say what each test does not assert.
-    Passing evidence can be narrower than its constraint. Give one line per
+    run or trace a case the tests leave out. Passing evidence can be
+    narrower than its constraint: a case in scope that no test asserts is Critical, even if the code
+    looks right. For each test file, match its `Satisfies:` IDs to tests. Give one line per
     constraint: the case you tried and your verdict. List issues as `Critical:` (every blocking gap),
-    `Important:`, or `Minor:` with file, line, and constraint ID.
-    End with exactly one line: `REVIEW: APPROVED` (no Critical or Important
+    `Important:`, or `Minor:` with file, line, and constraint ID. End with exactly one line: `REVIEW: APPROVED` (no Critical or Important
     issues) or `REVIEW: CHANGES_REQUESTED`." Do NOT describe your approach or
     say which parts you believe are correct.
     With no subagents, do this as a separate pass, re-reading from disk.
 15. **Fix it.** On `CHANGES_REQUESTED` or a failed evidence item, confirm each
     finding in the code, fix Critical and Important issues here in the main loop,
     re-run the affected tests, and commit. Then repeat steps 13 and 14 with a new
-    reviewer and the same full scope, adding the earlier findings to confirm. Fixes
-    add bugs, and one pass misses some. Stop at `APPROVED` or after 3 rounds.
+    reviewer and the same full scope, adding the earlier findings to confirm. Stop at
+    `APPROVED` or after 3 rounds, and report any fix no reviewer saw as unreviewed.
 16. **Ask about the rest** via `AskUserQuestion`, one gap at a time: a review only
     a person can do, evidence that cannot pass yet, or a gap open after 3 rounds.
     With no answer, the gap stays blocking.

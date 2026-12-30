@@ -54,6 +54,21 @@ describe('zero blocking gaps', () => {
     expect(m4).not.toContain('re-check only those');
   });
 
+  // @constraint T3
+  test('a listed case, a guessed limit or an untested screen does not pass as proof', () => {
+    expect(m3).toContain('gives examples: prove its outcome');
+    expect(m3).toContain('a limit you guessed');
+    expect(m3).toContain('needs a test that drives it');
+  });
+
+  // @constraint B2
+  test('m4 counts untested scope, false trace comments and unreviewed fixes', () => {
+    expect(m4).toContain('could still be false with this evidence passing');
+    expect(m4).toContain('no test asserts is Critical');
+    expect(m4).toContain('match its `Satisfies:` IDs to tests');
+    expect(m4).toContain('any fix no reviewer saw as unreviewed');
+  });
+
   // @constraint T2
   test('m4 and m5 count gaps the same way', () => {
     expect(rules).toContain('m4 and m5 must reach the same number');

@@ -223,6 +223,16 @@ class TestPassesVerifier implements EvidenceVerifier {
       const testName = e.test_name || '';
       const hasTest = content.includes(testName);
 
+      // Finding the test says nothing about its result, so a recorded failure stands
+      if (hasTest && e.status === 'FAILED') {
+        return {
+          evidence: e,
+          passed: false,
+          message: `Test recorded as FAILED (use --execute to run it again): "${testName}"`,
+          duration_ms: Date.now() - start,
+        };
+      }
+
       return {
         evidence: e,
         passed: hasTest,

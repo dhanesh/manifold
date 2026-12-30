@@ -41,13 +41,13 @@
   },
   {
     "path": "install/commands/m3-anchor.md",
-    "sha256": "25ba91c792d72f76b5418d36dc19de8ca2a4d6b1c179e957dd4fd74ce475d8ee",
-    "bytes": 17268
+    "sha256": "e1b9e3a2f90db3ef21d4cf4e7422d34786061a7b6c3bd4d92f3af266e4bec54e",
+    "bytes": 17549
   },
   {
     "path": "install/commands/m4-generate.md",
-    "sha256": "a04eeeb011bebae3f6f6f0284c9b519d24819a92e862e561214a6414f3d07045",
-    "bytes": 19622
+    "sha256": "48cb8ccf5713fe9cfbacdd606ef2e25b61f6496e6e4bd3232d2acd371ab54975",
+    "bytes": 19825
   },
   {
     "path": "install/commands/m4-prd.md",
