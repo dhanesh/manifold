@@ -201,7 +201,8 @@ async function runPhase(
   outcome: string,
   sandbox: string,
   model: string,
-  pluginDir: string
+  pluginDir: string,
+  transcript: string | null
 ): Promise<PhaseResult> {
   const prompt = spec.prompt(feature, outcome);
   const args = [
@@ -235,6 +236,9 @@ async function runPhase(
   await proc.exited;
   clearTimeout(timeout);
   const duration_ms = Date.now() - started;
+
+  // Sessions are not persisted, so this is the only record of what a reviewer flagged.
+  if (transcript) writeFileSync(transcript, stdout);
 
   const events = parseEvents(stdout);
   const parsed = findResult(events);
@@ -388,14 +392,16 @@ async function main() {
 
   const results: PhaseResult[] = [];
   const runStart = Date.now();
+  if (opts.out) mkdirSync(resolve(opts.out, ".."), { recursive: true });
   for (const spec of phases) {
+    const transcript = opts.out ? `${opts.out.replace(/\.json$/, "")}.${spec.name}.jsonl` : null;
     process.stdout.write(`  ${spec.name} … `);
-    const r = await runPhase(spec, fixture.feature, fixture.outcome, sandbox, opts.model, opts.pluginDir);
+    const r = await runPhase(spec, fixture.feature, fixture.outcome, sandbox, opts.model, opts.pluginDir, transcript);
     results.push(r);
     const status = r.success ? "ok  " : "FAIL";
     const phaseInfo = r.observed_phase ? ` phase=${r.observed_phase}` : "";
     const cost = r.cost_known === false ? "unknown" : `$${r.cost_usd.toFixed(3)}`;
-    const gaps = r.gaps_found ? " (gaps found)" : "";
+    const gaps = r.phase === "m5" ? ` blocking_gaps=${r.blocking_gaps ?? "unknown"}` : "";
     console.log(`${status}  cost=${cost}  dur=${(r.duration_ms / 1000).toFixed(1)}s  turns=${r.num_turns}  subagents=${r.usage?.subagents ?? "?"}${phaseInfo}${gaps}`);
     if (!r.success) {
       console.log(`      error: ${r.error}`);
@@ -447,7 +453,6 @@ async function main() {
   }
 
   if (opts.out) {
-    mkdirSync(resolve(opts.out, ".."), { recursive: true });
     writeFileSync(opts.out, JSON.stringify(run, null, 2) + "\n");
     console.log(`\nWrote run record to ${opts.out}`);
   }
