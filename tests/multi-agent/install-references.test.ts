@@ -21,9 +21,10 @@ function bash(script: string) {
 }
 
 // Everything above the entry point: definitions only, plus the local-checkout settings.
+// eval, because `source <(...)` loads nothing on the bash 3.2 that macOS ships.
 const functions = `
   curl() { return 1; }
-  source <(sed '/^# Handle local install mode/,$d' '${install}/install.sh')
+  eval "$(sed '/^# Handle local install mode/,$d' '${install}/install.sh')"
   SCRIPT_DIR='${install}'; LOCAL_INSTALL=1
 `;
 
@@ -89,7 +90,7 @@ describe('install.sh references', () => {
   });
 
   test('uninstall removes the references', () => {
-    bash(`source <(sed '/^main "\\$@"/d' '${install}/uninstall.sh')
+    bash(`eval "$(sed '/^main "\\$@"/d' '${install}/uninstall.sh')"
       n=$(uninstall_native "$HOME/.claude" x); n=$(uninstall_gemini "$HOME/.gemini")
       n=$(uninstall_codex "$HOME/.codex")`);
     const left = (readdirSync(home, { recursive: true }) as string[]).filter((f) =>

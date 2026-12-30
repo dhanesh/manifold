@@ -96,7 +96,7 @@ Phase 2 closes that gap by regenerating the manifold from scratch via `claude -p
 ```
 for phase in m0 m1 m2 m3 m4 m5:
     claude -p --plugin-dir=<repo>/plugin \
-            --output-format json \
+            --output-format stream-json --verbose \
             --dangerously-skip-permissions \
             --no-session-persistence \
             --max-budget-usd <cap> \
@@ -108,7 +108,7 @@ then: extractSignature → compareSignatures → golden
 
 ```bash
 # Full m0→m5 run (~$5–10, ~10–15 min)
-bun tests/golden/harness.ts reduce-context-rot --budget 25 --out run-1.json
+bun tests/golden/harness.ts reduce-context-rot --budget 35 --out run-1.json
 
 # Single-phase diagnostic
 bun tests/golden/harness.ts reduce-context-rot --phases m0 --budget 2
@@ -116,7 +116,25 @@ bun tests/golden/harness.ts reduce-context-rot --phases m0 --budget 2
 # Resume a partial run (picks up where a previous run stopped — preserves cost)
 bun tests/golden/harness.ts reduce-context-rot \
     --sandbox /var/folders/.../manifold-harness-abc \
-    --phases m3,m4,m5 --budget 20 --out run-1-resumed.json
+    --phases m3,m4,m5 --budget 25 --out run-1-resumed.json
+```
+
+### Compare two versions of the skills
+
+Score a prompt change before keeping it. Run m0–m3 once, give each version its own copy of
+that sandbox, and let each one run m4 and m5. m5 is the quality check: fewer tokens only
+count if coverage holds. Expect up to $51 for one repetition at the cap (typically about
+half), and use 2–3 repetitions, because m4 varies a lot between runs.
+
+```bash
+git worktree add /tmp/manifold-before <commit-before-the-change>
+bun tests/golden/harness.ts reduce-context-rot --phases m0,m1,m2,m3 --keep-sandbox --out /tmp/setup.json
+S=$(bun -e 'console.log(require("/tmp/setup.json").sandbox)')
+cp -r "$S" /tmp/before && cp -r "$S" /tmp/after
+bun tests/golden/harness.ts reduce-context-rot --phases m4,m5 --sandbox /tmp/before \
+    --plugin-dir /tmp/manifold-before/plugin --out /tmp/before.json
+bun tests/golden/harness.ts reduce-context-rot --phases m4,m5 --sandbox /tmp/after --out /tmp/after.json
+bun tests/golden/compare-runs.ts /tmp/before.json /tmp/after.json
 ```
 
 ### Harness design
@@ -132,7 +150,7 @@ bun tests/golden/harness.ts reduce-context-rot \
 
 A subprocess can exit cleanly while the model merely *narrates* the phase work without writing the manifold. Without a check, this cascades: m1 "succeeds" with no constraints, m2 "succeeds" with no tensions, etc., and the whole run looks green at the subprocess level while producing useless state.
 
-After each subprocess, the harness re-reads `.manifold/<feature>.json` and fails the phase if `phase` didn't advance to `expectedPhase`. This turns silent no-ops into loud FAILs at the originating phase. The per-phase `PhaseResult` records both `observed_phase` and `phase_advanced` so the run log captures the discrepancy.
+After each subprocess, the harness re-reads `.manifold/<feature>.json` and fails the phase if `phase` didn't advance to `expectedPhase`. This turns silent no-ops into loud FAILs at the originating phase. m5 is the exception: when it finds gaps it writes its report and stays at `GENERATED` on purpose, so that is recorded as `gaps_found` with the satisfied count, not as a failure. The per-phase `PhaseResult` records both `observed_phase` and `phase_advanced` so the run log captures the discrepancy.
 
 ### Pilot findings (`pilot/validation-run-1.json`)
 

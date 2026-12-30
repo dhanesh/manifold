@@ -65,7 +65,8 @@ describe('prompt-enforcer hook', () => {
     expect(result.stdout).not.toBe('');
 
     const parsed = JSON.parse(result.stdout);
-    expect(parsed).toHaveProperty('additionalContext');
+    expect(parsed.hookSpecificOutput.hookEventName).toBe('UserPromptSubmit');
+    expect(parsed.hookSpecificOutput).toHaveProperty('additionalContext');
 
     // Clean up for next test
     rmSync(manifoldDir, { recursive: true });
@@ -77,7 +78,7 @@ describe('prompt-enforcer hook', () => {
     const result = await runHook(testDir);
     const parsed = JSON.parse(result.stdout);
 
-    expect(parsed.additionalContext).toContain('AskUserQuestion');
+    expect(parsed.hookSpecificOutput.additionalContext).toContain('AskUserQuestion');
 
     rmSync(manifoldDir, { recursive: true });
   });
@@ -88,7 +89,7 @@ describe('prompt-enforcer hook', () => {
     const result = await runHook(testDir);
     const parsed = JSON.parse(result.stdout);
 
-    expect(parsed.additionalContext).toContain('/manifold:mN-xxx');
+    expect(parsed.hookSpecificOutput.additionalContext).toContain('/manifold:mN-xxx');
 
     rmSync(manifoldDir, { recursive: true });
   });
@@ -99,7 +100,7 @@ describe('prompt-enforcer hook', () => {
     const result = await runHook(testDir);
     const parsed = JSON.parse(result.stdout);
 
-    expect(parsed.additionalContext).toContain('alternatives or trade-offs');
+    expect(parsed.hookSpecificOutput.additionalContext).toContain('alternatives or trade-offs');
 
     rmSync(manifoldDir, { recursive: true });
   });

@@ -1,0 +1,95 @@
+/**
+ * Token usage of one `claude -p --output-format stream-json` run, subagents included.
+ *
+ * Satisfies: single-loop-generation O1 (before/after is measurable)
+ */
+
+export interface RunUsage {
+  /** Uncached, cache-write, and cache-read input together: what the models had to read. */
+  input_tokens: number;
+  cache_read_tokens: number;
+  output_tokens: number;
+  /** Subagents spawned, or null when this Claude Code version does not report it. */
+  subagents: number | null;
+  /** True when the run was killed early: the numbers are a floor, not a total. */
+  partial?: boolean;
+}
+
+/** One JSON event per line. A line cut off by a kill is skipped. */
+export function parseEvents(stdout: string): any[] {
+  return stdout.split("\n").flatMap((line) => {
+    try {
+      return [JSON.parse(line)];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** The final `result` event, or null when the run was killed first. */
+export function findResult(events: any[]): any | null {
+  return events.filter((e) => e?.type === "result").at(-1) ?? null;
+}
+
+/**
+ * Usage of a run that was killed before its `result` event, from the messages it streamed.
+ * One message spans several events that repeat its usage, so each message id counts once.
+ */
+export function partialUsage(events: any[]): RunUsage | undefined {
+  const byMessage = new Map<string, any>();
+  const agents = new Set<string>();
+  for (const e of events) {
+    if (e?.type !== "assistant" || !e.message?.usage) continue;
+    byMessage.set(e.message.id, e.message.usage);
+    if (e.parent_tool_use_id) agents.add(e.parent_tool_use_id);
+  }
+  if (byMessage.size === 0) return undefined;
+  const total: RunUsage = {
+    input_tokens: 0,
+    cache_read_tokens: 0,
+    output_tokens: 0,
+    subagents: agents.size,
+    partial: true,
+  };
+  for (const u of byMessage.values()) {
+    const cacheRead = u.cache_read_input_tokens ?? 0;
+    total.input_tokens += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + cacheRead;
+    total.cache_read_tokens += cacheRead;
+    total.output_tokens += u.output_tokens ?? 0;
+  }
+  return total;
+}
+
+export interface Satisfied {
+  satisfied: number;
+  total: number;
+}
+
+/** What m5's report says holds. Undefined when it does not use the documented coverage shape. */
+export function satisfiedConstraints(report: any): Satisfied | undefined {
+  const c = report?.verification?.coverage ?? report?.coverage;
+  const groups = [c?.invariants, c?.goals, c?.boundaries];
+  if (groups.some((g) => typeof g?.satisfied !== "number" || typeof g?.total !== "number")) return undefined;
+  return {
+    satisfied: groups.reduce((n, g) => n + g.satisfied, 0),
+    total: groups.reduce((n, g) => n + g.total, 0),
+  };
+}
+
+/** `modelUsage` covers subagents; the top-level `usage` may not, so it is not used. */
+export function extractUsage(parsed: any): RunUsage | undefined {
+  if (!parsed?.modelUsage) return undefined;
+  const total: RunUsage = {
+    input_tokens: 0,
+    cache_read_tokens: 0,
+    output_tokens: 0,
+    subagents: parsed.subagent_stats?.spawned ?? null,
+  };
+  for (const m of Object.values(parsed.modelUsage) as any[]) {
+    const cacheRead = m.cacheReadInputTokens ?? 0;
+    total.input_tokens += (m.inputTokens ?? 0) + (m.cacheCreationInputTokens ?? 0) + cacheRead;
+    total.cache_read_tokens += cacheRead;
+    total.output_tokens += m.outputTokens ?? 0;
+  }
+  return total;
+}

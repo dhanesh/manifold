@@ -45,5 +45,8 @@ const context = {
   ].join('\n'),
 };
 
-console.log(JSON.stringify(context));
+// Claude Code drops additionalContext unless it sits inside hookSpecificOutput.
+console.log(
+  JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', ...context } })
+);
 process.exit(0);

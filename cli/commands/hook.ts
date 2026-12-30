@@ -32,8 +32,14 @@ function parseHookInput(raw: string): any | null {
   }
 }
 
-function emitContext(context: string): void {
-  console.log(JSON.stringify({ additionalContext: context }));
+/**
+ * Claude Code only reads additionalContext from inside hookSpecificOutput, next to
+ * the matching event name. A top-level additionalContext is silently dropped.
+ */
+function emitContext(hookEventName: 'UserPromptSubmit' | 'PostToolUse', context: string): void {
+  console.log(
+    JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: context } })
+  );
 }
 
 // ─── schema-guard (PostToolUse) ─────────────────────────────────
@@ -110,6 +116,7 @@ async function schemaGuard(): Promise<void> {
       .join('\n');
 
     emitContext(
+      'PostToolUse',
       [
         `⚠️ MANIFOLD SCHEMA VALIDATION FAILED for "${feature}":`,
         errorLines || errors,
@@ -122,7 +129,7 @@ async function schemaGuard(): Promise<void> {
       ].join('\n')
     );
   } else if (result.status === 0) {
-    emitContext(`✅ Manifold schema validation passed for "${feature}".`);
+    emitContext('PostToolUse', `✅ Manifold schema validation passed for "${feature}".`);
   }
 }
 
@@ -278,7 +285,12 @@ async function promptEnforcer(): Promise<void> {
 
   if (!existsSync(manifoldDir)) return;
 
+  // phase-commons already injects these rules with the phase state. Don't send them twice.
+  const hookData = process.stdin.isTTY ? null : parseHookInput(await readStdin());
+  if (hookData?.prompt && buildPhaseContext(hookData.prompt)) return;
+
   emitContext(
+    'UserPromptSubmit',
     [
       'MANIFOLD INTERACTION RULES (advisory):',
       '1. Use AskUserQuestion (or agent-equivalent structured input) when you need user decisions, preferences, or clarification. Avoid plain-text questions.',
@@ -406,7 +418,7 @@ function getMdReadDirective(phase: string, feature: string): string {
     m1: ['Outcome'],
     m2: ['Constraints'],
     m3: ['Constraints', 'Tensions'],
-    m4: ['Tensions', 'Required Truths', 'Solution Space'],
+    m4: ['Constraints', 'Tensions', 'Required Truths', 'Solution Space'],
   };
   const sections = sectionMap[phase];
   if (!sections) return `Read \`${mdPath}\` (full content)`;
@@ -435,36 +447,30 @@ function summarizeAllFeatures(manifoldDir: string): string {
   return lines.join('\n');
 }
 
-async function phaseCommons(): Promise<void> {
-  const input = await readStdin();
-  const hookData = parseHookInput(input);
-  if (!hookData?.prompt) return;
-
-  const detection = detectManifoldCommand(hookData.prompt);
-  if (!detection) return;
+/** Context to inject for a phase command, or null when the prompt needs none */
+function buildPhaseContext(prompt: string): string | null {
+  const detection = detectManifoldCommand(prompt);
+  if (!detection) return null;
 
   const { phase, feature } = detection;
   const manifoldDir = join(process.cwd(), '.manifold');
 
-  if (!existsSync(manifoldDir)) return;
+  if (!existsSync(manifoldDir)) return null;
 
   // No-feature case: summarize all
-  if (!feature) {
-    emitContext(summarizeAllFeatures(manifoldDir));
-    return;
-  }
+  if (!feature) return summarizeAllFeatures(manifoldDir);
 
   // m0-init creates new files — no existing state to inject
-  if (phase === 'm0') return;
+  if (phase === 'm0') return null;
 
   const jsonPath = join(manifoldDir, `${feature}.json`);
-  if (!existsSync(jsonPath)) return;
+  if (!existsSync(jsonPath)) return null;
 
   let data: any;
   try {
     data = JSON.parse(readFileSync(jsonPath, 'utf-8'));
   } catch {
-    return;
+    return null;
   }
 
   const mdExists = existsSync(join(manifoldDir, `${feature}.md`));
@@ -495,7 +501,15 @@ async function phaseCommons(): Promise<void> {
     "• Manifold files on disk are truth — don't trust stale conversation context"
   );
 
-  emitContext(parts.join('\n'));
+  return parts.join('\n');
+}
+
+async function phaseCommons(): Promise<void> {
+  const hookData = parseHookInput(await readStdin());
+  if (!hookData?.prompt) return;
+
+  const phaseContext = buildPhaseContext(hookData.prompt);
+  if (phaseContext) emitContext('UserPromptSubmit', phaseContext);
 }
 
 // ─── Command registration ───────────────────────────────────────
