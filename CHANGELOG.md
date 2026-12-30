@@ -5,6 +5,17 @@ All notable changes to Manifold will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.35.7](https://github.com/dhanesh/manifold/compare/v2.35.6...v2.35.7) (2026-12-30)
+
+### Bug Fixes
+
+* **hooks:** emit context in the shape claude code reads ([56eb44c](https://github.com/dhanesh/manifold/commit/56eb44c1ba77cd5727d462c23eab88baac283dbe))
+* **install:** ship the shared references with script installs ([de31e17](https://github.com/dhanesh/manifold/commit/de31e177324f3a1ba73fcf1e26437cda0bf364b1))
+
+### Performance
+
+* **m4-generate:** fold per-task subagents into one agent loop ([bf5be09](https://github.com/dhanesh/manifold/commit/bf5be09f73e4be1726246b8af22a9c520215dba1))
+
 ## [2.35.6](https://github.com/dhanesh/manifold/compare/v2.35.5...v2.35.6) (2026-12-30)
 
 ### Bug Fixes
