@@ -256,7 +256,7 @@ more than tokens.
 
 ## Execution Instructions
 
-> Read [`references/execution-discipline.md`](references/execution-discipline.md)
+> Read [`references/execution-discipline.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/execution-discipline.md)
 > before starting. The Iron Law of verification and the never-start-on-`main`
 > rule apply to this phase.
 

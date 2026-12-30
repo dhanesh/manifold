@@ -144,7 +144,7 @@ tests/                          # Test files (Bun test)
 examples/                       # Example manifolds
 ```
 
-**Plugin Sync**: The `plugin/` directory contains real file copies (not symlinks) synced from `install/` using `bun scripts/sync-plugin.ts`. Claude Code plugin system doesn't follow symlinks, requiring real files for marketplace distribution. The sync script automatically removes any existing symlinks before copying. CI enforces sync via the diff-guard workflow. Edit files in `install/` only; `plugin/` is auto-generated.
+**Plugin Sync**: The `plugin/` directory contains real file copies (not symlinks) synced from `install/` using `bun scripts/sync-plugin.ts`. Claude Code plugin system doesn't follow symlinks, requiring real files for marketplace distribution. The sync script automatically removes any existing symlinks before copying, and rewrites `](references/` links in commands to `${CLAUDE_PLUGIN_ROOT}/commands/references/`, because Claude Code doesn't tell the model where a command file lives. CI enforces sync via the diff-guard workflow. Edit files in `install/` only; `plugin/` is auto-generated.
 
 **Multi-Agent Support**: Manifold supports multiple AI agents beyond Claude Code:
 - **Gemini CLI**: Command translations in `install/agents/gemini/commands/*.toml`

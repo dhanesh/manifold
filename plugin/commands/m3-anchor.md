@@ -7,7 +7,7 @@ argument-hint: "<feature-name>"
 
 Backward reasoning from desired outcome to required conditions.
 
-> **Discipline:** This command follows [`references/execution-discipline.md`](references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
+> **Discipline:** This command follows [`references/execution-discipline.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/execution-discipline.md) — the Iron Law of verification, the never-start-on-`main` rule, and the Red Flags below.
 
 > **Plain Language**: Instead of planning forward ("build X, then Y, then Z"), we work backward from the goal: "For our goal to be achieved, what MUST be true?" This surfaces hidden requirements early.
 >
@@ -218,7 +218,7 @@ A map that passes all five is high-quality; one that fails any is incomplete —
 
 Default: flat mode (`--depth=1`). The always-loaded body of this file covers flat-mode elicitation and produces the first-pass required truths.
 
-For multi-level decomposition (when `--depth > 1`, range 1-4), load [`references/recursive-decomposition.md`](references/recursive-decomposition.md). That file covers recursion rules, tree output format, termination conditions, schema additions (`depth`, `children`), and variance guardrails (target RT band `[10, 28]` from the eval baseline).
+For multi-level decomposition (when `--depth > 1`, range 1-4), load [`references/recursive-decomposition.md`](${CLAUDE_PLUGIN_ROOT}/commands/references/recursive-decomposition.md). That file covers recursion rules, tree output format, termination conditions, schema additions (`depth`, `children`), and variance guardrails (target RT band `[10, 28]` from the eval baseline).
 
 ## Binding Constraint (Enhancement 5)
 
