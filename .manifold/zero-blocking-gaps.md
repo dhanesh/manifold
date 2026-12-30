@@ -36,6 +36,6 @@ m3, m4 and m5 use the same written definition, and each gap cites what it fails.
 
 #### T3: Provable Before Build
 
-Before generation, m3 checks that passing evidence would prove the whole constraint, lists the scope of every "all" or "every" constraint from disk, and settles any evidence that needs a person or cannot pass during the run.
+Before generation, m3 checks that passing evidence would prove the whole constraint, lists the scope of every "all" or "every" constraint from disk, and settles any evidence that needs a person, money or access, or cannot pass during the run.
 
-> **Rationale:** In the benchmark, 6 of 11 blocking gaps had evidence narrower than the constraint, so the planned tests passed and the constraint still failed. Another 3 needed evidence an unattended run could not produce or did not run.
+> **Rationale:** In the benchmark, 6 of 11 blocking gaps had evidence narrower than the constraint, so the planned tests passed and the constraint still failed. Another 3 needed evidence an unattended run could not produce or did not run. A later full run left 7 of 14 gaps on paid recordings that m3 planned and nobody had agreed to pay for.

@@ -2,10 +2,14 @@
 # One full m0-m5 run of this checkout: how many blocking gaps are left at the end?
 # Up to $31 of usage and 105 minutes. Never retries. Start it from a normal terminal.
 #
-#   bash tests/golden/full-run.sh [output-dir]
+#   bash tests/golden/full-run.sh [output-dir] [feature]
+#
+# The feature is a fixture or a folder in tests/evals. The default is an ordinary feature:
+# reduce-context-rot changes Manifold itself, so its proof needs paid runs of Manifold and
+# its older copy in this repo breaks the golden test.
 #
 # Satisfies: zero-blocking-gaps B1 (gaps close before the run ends is measured, not assumed)
-F=reduce-context-rot
+F="${2:-data-export}"
 M=claude-opus-5-6
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="${1:-$(dirname "$SRC")/out}"

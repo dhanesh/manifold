@@ -140,7 +140,8 @@ bun tests/golden/compare-runs.ts /tmp/before.json /tmp/after.json
 ### Count the blocking gaps of one full run
 
 `bash tests/golden/full-run.sh` runs m0–m5 once with this checkout's skills and CLI, then lists
-every gap m5 left. Worst case $31 and 105 minutes. Start it from a normal terminal; it needs a
+every gap m5 left. The default feature is `data-export` from `tests/evals`; pass another as the
+second argument. `reduce-context-rot` changes Manifold itself, so proving it needs paid runs. Worst case $31 and 105 minutes. Start it from a normal terminal; it needs a
 clean checkout and never retries. Transcripts are kept beside the run record.
 
 ### Harness design

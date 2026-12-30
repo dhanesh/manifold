@@ -31,7 +31,7 @@ describe('zero blocking gaps', () => {
   test('m3 lists scope from disk and settles human checks before generation', () => {
     expect(m3).toContain('**Covers:**');
     expect(m3).toContain('List the scope from disk');
-    expect(m3).toContain('Settle human checks now');
+    expect(m3).toContain('Settle now what needs a person');
     expect(m3.indexOf('then run the Proof Check')).toBeLessThan(m3.indexOf('Set phase to ANCHORED'));
   });
 
@@ -40,6 +40,23 @@ describe('zero blocking gaps', () => {
     expect(m4).toContain('--verify-evidence --execute');
     expect(m4).not.toContain("(m5's job)");
     expect(m4.indexOf('### Phase 3: Close Blocking Gaps')).toBeLessThan(m4.indexOf('Set phase to `GENERATED`'));
+  });
+
+  // @constraint T3
+  test('m3 agrees spending and access before generation, not m4', () => {
+    expect(m3).toMatch(/spends money[\s\S]*Never leave it for m4 to agree/);
+    expect(rules).toContain('`needs_approval`');
+  });
+
+  // @constraint B1
+  test('every review round covers the whole change, not only the last fixes', () => {
+    expect(m4).toContain('same full scope');
+    expect(m4).not.toContain('re-check only those');
+  });
+
+  // @constraint T2
+  test('m4 and m5 count gaps the same way', () => {
+    expect(rules).toContain('m4 and m5 must reach the same number');
   });
 
   // @constraint B1

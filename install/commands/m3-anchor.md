@@ -274,12 +274,12 @@ RECOMMENDATION: Option C  →  Next: /manifold:m4-generate payment-retry --optio
 
 ### Proof Check (MANDATORY)
 
-Settle now how each required truth will be proven. A requirement nobody can prove, or whose scope nobody listed, comes back as a blocking gap in m5. See [`references/blocking-gaps.md`](references/blocking-gaps.md).
+Settle now how each required truth will be proven. A requirement nobody can prove, or whose scope nobody listed, comes back as a blocking gap in m5. Read [`references/blocking-gaps.md`](references/blocking-gaps.md).
 
 1. **Compare each constraint with its evidence.** Ask: "If only this evidence passed, could the constraint still be false?" If yes, widen the evidence, never the reading of the constraint. "All hooks" is not proven by a check on prompt hooks. A statement about behaviour needs evidence that exercises the behaviour, awkward inputs included, not one that reads the source text.
 2. **List the scope from disk.** When a constraint says "all", "every", "each", or names a group ("phase files", "agents"), search the repo and write the full list under its RT in the Markdown as `**Covers:** path, path, ...`. Include variants of the same thing (other agents' copies, PM commands, helper commands). Do not list from memory. If it is unclear whether an item is in scope, ask.
-3. **Give every RT evidence that can pass before m5 ends.** Every RT that maps to an INVARIANT needs a `test_passes` item. Evidence must not depend on phase `VERIFIED`, production traffic, or a later release.
-4. **Settle human checks now.** For each `manual_review` item, ask via `AskUserQuestion`: replace it with an automated check (recommend this when one can prove the same statement), or keep it, in which case the user gives a verdict during m4.
+3. **Give every RT evidence that can pass before m5 ends.** Every RT that maps to an INVARIANT needs a `test_passes` item. Evidence must not depend on phase `VERIFIED`, production traffic, or a later release. Prefer evidence that runs free, offline and unattended.
+4. **Settle now what needs a person.** That means `manual_review`, and any test that spends money, calls a paid model or service, or needs credentials or approval. Ask via `AskUserQuestion` with the amount or access named: agree it now, use free evidence that proves the same statement, or change the constraint. Write the answer under the RT as `**Agreed:** ...`. Never leave it for m4 to agree. Without an agreement, write `**Open:** ...` and list it in the phase output as a gap m5 will report.
 5. **Look for requirements that cannot all hold.** If a tension's resolution covers less than a constraint says, the two conflict: ask the user which one stands, and update the other.
 
 ### Solution-Tension Validation

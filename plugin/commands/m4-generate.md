@@ -346,22 +346,23 @@ the same definition, so a gap you leave here is one m5 will report.
     `.manifold/<feature>.json`, `.manifold/<feature>.md` and `blocking-gaps.md`, the
     range `BASE_SHA..HEAD`, the Review Checklist above, and this contract — "Check
     every constraint, invariants first, against its full statement, and every
-    `Covers:` path, including files the diff does not touch. Passing evidence can be
-    narrower than its constraint: name a case it would miss. Give one line per
-    constraint with your verdict. List issues as `Critical:` (every blocking gap),
+    `Covers:` path, including files the diff does not touch. Try to break each one:
+    run or trace a case the tests leave out, and say what each test does not assert.
+    Passing evidence can be narrower than its constraint. Give one line per
+    constraint: the case you tried and your verdict. List issues as `Critical:` (every blocking gap),
     `Important:`, or `Minor:` with file, line, and constraint ID.
     End with exactly one line: `REVIEW: APPROVED` (no Critical or Important
     issues) or `REVIEW: CHANGES_REQUESTED`." Do NOT describe your approach or
     say which parts you believe are correct.
-    If your agent has no subagents, do this as a separate pass, re-reading the
-    constraints and the diff from disk.
+    With no subagents, do this as a separate pass, re-reading from disk.
 15. **Fix it.** On `CHANGES_REQUESTED` or a failed evidence item, confirm each
     finding in the code, fix Critical and Important issues here in the main loop,
-    re-run the affected tests, and commit. Then have a reviewer re-check only those
-    findings and the fix diff. Stop after 3 rounds. After the last fix, repeat step 13.
+    re-run the affected tests, and commit. Then repeat steps 13 and 14 with a new
+    reviewer and the same full scope, adding the earlier findings to confirm. Fixes
+    add bugs, and one pass misses some. Stop at `APPROVED` or after 3 rounds.
 16. **Ask about the rest** via `AskUserQuestion`, one gap at a time: a review only
-    a person can do, evidence that cannot pass yet, or a gap still open after 3
-    rounds. With no answer, the gap stays blocking.
+    a person can do, evidence that cannot pass yet, or a gap open after 3 rounds.
+    With no answer, the gap stays blocking.
 
 ### Phase 4: Finalization
 
@@ -369,8 +370,8 @@ the same definition, so a gap you leave here is one m5 will report.
     `.manifold/<feature>.json`, with `artifact_class` on every artifact.
 18. Set phase to `GENERATED`.
 19. Run `manifold validate <feature>` and fix errors.
-20. Display the coverage summary with `BLOCKING GAPS: <n>`, naming each open one
-    and what it needs. End with the suggested next command
+20. Display the coverage summary with `BLOCKING GAPS: <n>`, counted as
+    `blocking-gaps.md` says, naming each and what it needs. End with the suggested next command
     `/manifold:m5-verify <feature>`. Do NOT auto-advance to m5.
 
 ## Red Flags
@@ -380,7 +381,6 @@ the same definition, so a gap you leave here is one m5 will report.
 | "I'll dispatch a generator per task to keep context clean" | Each one re-reads the manifold and code. Generate in the main loop; state is on disk if context compacts. |
 | "I checked every task myself, skip the reviewer" | Self-checks share your blind spots. The independent review is required. |
 | "The reviewer only needs a summary" | Give it paths and the diff range. A summary hides what you missed. |
-| "Only Minor issues — but also one Important — ship it" | Critical and Important issues must be fixed and re-checked. |
 | "m5 will catch it" | m5 only reports. A gap you know about is yours to close now. |
 | "Generating on `main` is fine this once" | Never. Create a feature branch first. |
 

@@ -311,6 +311,12 @@ async function runPhase(
 
 function loadFixture(feature: string): FixtureSpec {
   const path = join(fixturesDir, `${feature}.yaml`);
+  // Eval features have an outcome but no golden: they are run for their gaps, not their shape.
+  const evalPath = join(repoRoot, "tests/evals", feature, "ground-truth.json");
+  if (!existsSync(path) && existsSync(evalPath)) {
+    const { outcome } = JSON.parse(readFileSync(evalPath, "utf-8"));
+    return { feature, outcome };
+  }
   if (!existsSync(path)) throw new Error(`Fixture not found: ${path}`);
   const parsed = parseYaml(readFileSync(path, "utf-8")) as FixtureSpec;
   if (!parsed.outcome) throw new Error(`Fixture missing required 'outcome': ${path}`);

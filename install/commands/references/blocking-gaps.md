@@ -24,6 +24,12 @@ improvement nobody asked for.
 ID. A concern that cites neither is an observation. Record it as non-blocking;
 do not drop it.
 
+## How to count
+
+Count one gap per required truth left open, or per constraint when no required
+truth covers it. One cause that leaves seven truths open is seven gaps: name the
+shared cause once, but do not fold the count. m4 and m5 must reach the same number.
+
 ## Who closes it
 
 | Kind | Example | How it closes |
@@ -32,6 +38,7 @@ do not drop it.
 | `bug` | The code is wrong for a case in scope | Write the failing test, then fix it |
 | `not_run` | The test exists but nobody ran it | Run it |
 | `needs_person` | `manual_review` evidence | Show the user exactly what to review and ask for a verdict. Only their yes sets `VERIFIED`, with `verified_by` and `verified_at` |
+| `needs_approval` | Evidence that spends money, or needs credentials or access | m3 agrees the amount or access with the user before generation |
 | `cannot_pass_yet` | Evidence that needs phase `VERIFIED`, production traffic, or a later release | Ask the user to agree to evidence that can pass now |
 
 ## Zero must be real
