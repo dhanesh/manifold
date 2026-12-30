@@ -365,6 +365,21 @@ describe('checkPluginSync', () => {
     expect(problems.length).toBeGreaterThanOrEqual(1);
     expect(problems[0].check).toBe('plugin-sync');
   });
+
+  // @constraint RT-4
+  test('expects the plugin copy of a command to have its reference links rewritten', () => {
+    const source = '[rules](references/rules.md)\n';
+    writeTxt('.manifold/.keep', '');
+    writeTxt('install/commands/foo.md', source);
+    writeTxt(
+      'plugin/commands/foo.md',
+      '[rules](${CLAUDE_PLUGIN_ROOT}/commands/references/rules.md)\n'
+    );
+    expect(checkPluginSync(buildSnapshot(tmpRoot()))).toEqual([]);
+
+    writeTxt('plugin/commands/foo.md', source);
+    expect(checkPluginSync(buildSnapshot(tmpRoot())).length).toBe(1);
+  });
 });
 
 // ─────────────────────────────────────────────

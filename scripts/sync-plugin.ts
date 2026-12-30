@@ -18,9 +18,12 @@ import {
   readdirSync,
   lstatSync,
   unlinkSync,
+  readFileSync,
+  writeFileSync,
   rmSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { toPluginCommand } from '../cli/lib/plugin-links';
 
 const root = resolve(import.meta.dir, '..');
 const install = join(root, 'install');
@@ -75,7 +78,9 @@ for (const entry of readdirSync(commandsSrc, { withFileTypes: true })) {
   if (entry.isDirectory()) {
     copyTree(srcPath, join(commandsDest, entry.name));
   } else if (entry.name.endsWith('.md')) {
-    syncFile(srcPath, join(commandsDest, entry.name));
+    const destPath = join(commandsDest, entry.name);
+    syncFile(srcPath, destPath);
+    writeFileSync(destPath, toPluginCommand(readFileSync(srcPath, 'utf-8')));
   }
 }
 

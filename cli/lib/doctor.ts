@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { findManifoldDir, listFeatures, loadFeature } from './parser.js';
 import { computeFileHash, detectDrift } from './evidence.js';
 import { fingerprintSkills, type SkillFingerprint } from './fingerprint.js';
+import { toPluginCommand } from './plugin-links.js';
 import { detectConstraintCycle } from './solver.js';
 
 // ============================================================
@@ -367,7 +368,14 @@ function collectMdFiles(
       } else if (entry.endsWith('.md')) {
         const relPath = `${relPrefix}/${entry}`;
         installFiles.push(relPath);
-        const hash = computeFileHash(srcPath);
+        // sync-plugin.ts rewrites reference links in top-level commands, so compare the
+        // plugin copy with the rewritten text.
+        const hash =
+          relPrefix === 'commands'
+            ? new Bun.CryptoHasher('sha256')
+                .update(toPluginCommand(readFileSync(srcPath, 'utf-8')))
+                .digest('hex')
+            : computeFileHash(srcPath);
         if (hash) installFileHashes[relPath] = hash;
       }
     } catch {
