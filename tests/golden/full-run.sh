@@ -1,12 +1,15 @@
 #!/bin/bash
 # One full m0-m5 run of this checkout: how many blocking gaps are left at the end?
-# Up to $31 of usage and 105 minutes. Never retries. Start it from a normal terminal.
+# Up to $31 of usage, and 105 minutes (145 with a stand-in). Never retries. Start it from a normal terminal.
 #
 #   bash tests/golden/full-run.sh [output-dir] [feature]
 #
 # The feature is a fixture or a folder in tests/evals. The default is an ordinary feature:
 # reduce-context-rot changes Manifold itself, so its proof needs paid runs of Manifold and
 # its older copy in this repo breaks the golden test.
+#
+# When tests/golden/briefs/<feature>.md exists, a second model answers the run's questions from
+# that brief, as the person would. Every answer is in <output-dir>/run.answers.jsonl.
 #
 # Satisfies: zero-blocking-gaps B1 (gaps close before the run ends is measured, not assumed)
 F="${2:-data-export}"
@@ -45,6 +48,16 @@ cd "$OUT/work" && git init -q -b harness &&
   git -c user.name=harness -c user.email=harness@example.invalid commit -q --allow-empty -m "harness base" ||
   die "could not create the sandbox."
 
+# One small question first (a few cents), so a stand-in that cannot sign in stops the run here.
+BRIEF="$SRC/tests/golden/briefs/$F.md"
+[ -f "$BRIEF" ] || BRIEF=
+if [ -n "$BRIEF" ]; then
+  echo '{"tool_input":{"questions":[{"question":"Which database does production use?","options":[]}]}}' |
+    bun "$SRC/tests/golden/stand-in.ts" "$BRIEF" "$OUT/run.answers.jsonl" check >/dev/null
+  grep -q '"basis":"brief"' "$OUT/run.answers.jsonl" 2>/dev/null ||
+    { cat "$OUT/run.answers.jsonl" 2>/dev/null; rm -f "$OUT/run.answers.jsonl"; die "the stand-in did not answer a test question."; }
+fi
+
 installed() { git -C "$HOME/.claude/plugins/marketplaces/manifold" rev-parse --short HEAD 2>/dev/null || echo none; }
 BEFORE="$(installed)"
 date > "$OUT/started"
@@ -52,7 +65,7 @@ date > "$OUT/started"
   echo "checkout: $(git -C "$SRC" rev-parse --short HEAD)   claude: $(claude --version 2>/dev/null | tail -1)"
   echo "START $(date)   (a phase prints nothing until it ends; m4 can take an hour)"
   cd "$SRC" || exit 1
-  bun tests/golden/harness.ts $F --model $M --sandbox "$OUT/work" --out "$OUT/run.json"
+  bun tests/golden/harness.ts $F --model $M --sandbox "$OUT/work" --out "$OUT/run.json" ${BRIEF:+--brief "$BRIEF"}
   echo "exit=$? (1 only means it differs from the golden file)"
   echo "installed manifold source: before $BEFORE, after $(installed)"
   echo
@@ -67,8 +80,15 @@ date > "$OUT/started"
       for (const g of v.gaps ?? r.gaps ?? [])
         console.log(`- ${g.blocking ? "BLOCKING" : "other"} ${g.id} ${g.constraint} [${g.kind}] fails: ${g.fails} | ${g.issue}`);
     } catch (e) { console.log("No m5 report:", e.message); }
+    try {
+      const log = readFileSync(`${dir}/run.answers.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      console.log("\nQuestions and answers:");
+      for (const e of log) for (const a of e.answers) console.log(`  ${e.phase} [${a.basis}] ${a.question}\n      ${a.answer}`);
+      console.log();
+    } catch {}
     // Answers from earlier runs may be on this machine. Show whether this run touched any.
-    for (const n of readdirSync(dir).filter((n) => n.endsWith(".jsonl"))) {
+    for (const n of readdirSync(dir).filter((n) => /^run\.m\d\.jsonl$/.test(n))) {
+      if (readFileSync(`${dir}/${n}`, "utf8").includes("golden/briefs")) console.log(`${n}: MENTIONS THE BRIEF`);
       const hits = readFileSync(`${dir}/${n}`, "utf8").match(new RegExp(`/[^"\\\\\\s]*/${f}\\.(json|md|verify\\.json|yaml)`, "g")) ?? [];
       const other = [...new Set(hits)].filter((p) => !p.includes("/work/.manifold/"));
       console.log(`${n}: ${other.length ? "ALSO MENTIONS " + other.join(", ") : "no other copy of the answer mentioned"}`);

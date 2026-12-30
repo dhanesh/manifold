@@ -41,6 +41,9 @@ shared cause once, but do not fold the count. m4 and m5 must reach the same numb
 | `needs_approval` | Evidence that spends money, or needs credentials or access | m3 agrees the amount or access with the user before generation |
 | `cannot_pass_yet` | Evidence that needs phase `VERIFIED`, production traffic, or a later release | Ask the user to agree to evidence that can pass now |
 
+When a person's answer closes a gap, in any phase, write it under the required truth as
+`**Agreed:** <their answer>`, so a reader can tell it from a gap closed by work.
+
 ## Zero must be real
 
 Never reach zero by relabelling a gap, narrowing a constraint, weakening or

@@ -141,8 +141,16 @@ bun tests/golden/compare-runs.ts /tmp/before.json /tmp/after.json
 
 `bash tests/golden/full-run.sh` runs m0–m5 once with this checkout's skills and CLI, then lists
 every gap m5 left. The default feature is `data-export` from `tests/evals`; pass another as the
-second argument. `reduce-context-rot` changes Manifold itself, so proving it needs paid runs. Worst case $31 and 105 minutes. Start it from a normal terminal; it needs a
+second argument. `reduce-context-rot` changes Manifold itself, so proving it needs paid runs. Worst case $31 and 105 minutes, or 145 with a stand-in. Start it from a normal terminal; it needs a
 clean checkout and never retries. Transcripts are kept beside the run record.
+
+**Stand-in for the person.** Without one, nobody answers and every gap that needs a person stays
+open. With `--brief <file>` (automatic in `full-run.sh` when `briefs/<feature>.md` exists),
+`stand-in.ts` answers each `AskUserQuestion` using Fable. It sees only the questions and the brief.
+An answer it calls a fact must quote the brief, or it is replaced by "I can't answer this". Answers
+are logged in `run.answers.jsonl`, and the record counts required truths closed by work, closed with
+an answer, and still open. It is for the benchmark only: the brief is invented, and on a real
+feature approvals, money and facts are the user's.
 
 ### Harness design
 

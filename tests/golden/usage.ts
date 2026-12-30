@@ -103,3 +103,35 @@ export function extractUsage(parsed: any): RunUsage | undefined {
   }
   return total;
 }
+
+export interface Closed {
+  /** Required truths closed with a recorded answer from the person (`**Agreed:**`, or a review they gave). */
+  by_answer: string[];
+  /** Required truths closed with no answer recorded under them. */
+  by_work: string[];
+  open: string[];
+}
+
+/** Who closed each required truth. A blocking gap that names the truth or its constraint keeps it open. */
+export function whoClosed(manifold: any, markdown: string, report: any): Closed {
+  const gaps = (report?.verification?.gaps ?? report?.gaps ?? []).filter((g: any) => g?.blocking);
+  const named = new Set(
+    gaps.flatMap((g: any) => `${g.constraint} ${g.required_truth ?? ""} ${g.fails}`.match(/\b(RT-[\d.]*\d|[A-Z]+\d+)\b/g) ?? [])
+  );
+  const sections = new Map<string, string>();
+  for (const part of markdown.split(/^(?=#{2,6} )/m)) {
+    const id = part.match(/^#+ +(RT-[\d.]*\d)/)?.[1];
+    if (id) sections.set(id, part);
+  }
+  const closed: Closed = { by_answer: [], by_work: [], open: [] };
+  const visit = (rt: any) => {
+    const evidence = Array.isArray(rt.evidence) ? rt.evidence : [];
+    const isOpen = rt.status !== "SATISFIED" || [rt.id, ...(rt.maps_to ?? [])].some((id) => named.has(id));
+    const answered =
+      /\*\*Agreed:\*\*/.test(sections.get(rt.id) ?? "") || evidence.some((e: any) => e?.type === "manual_review");
+    closed[isOpen ? "open" : answered ? "by_answer" : "by_work"].push(rt.id);
+    for (const child of rt.children ?? []) if (typeof child === "object") visit(child);
+  };
+  for (const rt of manifold?.anchors?.required_truths ?? []) visit(rt);
+  return closed;
+}
