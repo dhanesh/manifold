@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { formatRow, phaseRows } from "./compare-runs";
-import { extractUsage, findResult, parseEvents, partialUsage, satisfiedConstraints, blockingGaps } from "./usage";
+import { extractUsage, findResult, parseEvents, partialUsage, satisfiedConstraints, blockingGaps, countTurns } from "./usage";
 
 describe("harness usage (single-loop-generation O1)", () => {
   // @constraint O1
@@ -40,6 +40,12 @@ describe("harness usage (single-loop-generation O1)", () => {
     });
     const killed = { cost_usd: 0, cost_known: false, duration_ms: 1000 };
     expect(formatRow(phaseRows(killed, { cost_usd: 1, duration_ms: 500 })[0])).toContain("n/a");
+  });
+
+  // @constraint O1
+  test("a run that waited for background work counts the turns of every stretch", () => {
+    const events = [{ type: "result", num_turns: 41 }, { type: "assistant", num_turns: 9 }, { type: "result", num_turns: 5 }];
+    expect(countTurns(events)).toBe(46);
   });
 
   // @constraint O1

@@ -31,7 +31,7 @@ import { parse as parseYaml } from "yaml";
 import { extractSignature, type Signature } from "./signature";
 import { compareSignatures, type Diff, type ToleranceMap } from "./compare";
 import {
-  extractUsage, findResult, parseEvents, partialUsage, satisfiedConstraints, blockingGaps, whoClosed,
+  extractUsage, findResult, countTurns, parseEvents, partialUsage, satisfiedConstraints, blockingGaps, whoClosed,
   type Closed, type RunUsage, type Satisfied,
 } from "./usage";
 import { STAND_IN_MAX_USD, readLog, spent, type Answer, type Basis } from "./stand-in";
@@ -341,8 +341,8 @@ async function runPhase(
     satisfied,
     blocking_gaps,
     cost_usd: parsed.total_cost_usd ?? 0,
-    duration_ms: parsed.duration_ms ?? duration_ms,
-    num_turns: parsed.num_turns ?? 0,
+    duration_ms, // wall time: it includes waiting for background work, which results leave out
+    num_turns: countTurns(events),
     usage: extractUsage(parsed),
     result: typeof parsed.result === "string" ? parsed.result.slice(0, 2000) : "",
     error: isError
@@ -518,7 +518,7 @@ async function main() {
     console.log(`Stand-in:       $${stand_in.cost_usd.toFixed(3)} of the total. Answers: ${a.brief} from the brief, ${a.judgement} by judgement, ${a.not_covered} left open`);
     if (c) {
       const list = (ids: string[]) => `${ids.length}${ids.length ? ` (${ids.join(", ")})` : ""}`;
-      console.log(`Truths closed:  by work ${list(c.by_work)}; with an answer ${list(c.by_answer)}; still open ${list(c.open)}`);
+      console.log(`Truths closed:  by work ${list(c.by_work)}; with an answer on record ${list(c.by_answer)}; still open ${list(c.open)}`);
     }
   }
   console.log(`Total duration: ${(run.total_duration_ms / 1000).toFixed(1)}s`);

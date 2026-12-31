@@ -83,6 +83,7 @@ describe('zero blocking gaps', () => {
   // @constraint B2
   test('zero cannot be reached by hiding a gap', () => {
     expect(rules).toContain('Never reach zero by relabelling a gap');
+    expect(rules).toContain('Noting the limit does not close');
     expect(rules).toContain('Only their yes sets `VERIFIED`');
     expect(m4).toContain('With no answer, the gap stays blocking');
     expect(m5).toContain('Do not soften a gap to reach zero');

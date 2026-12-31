@@ -32,6 +32,14 @@ export function findResult(events: any[]): any | null {
 }
 
 /**
+ * Turns of the whole run. A run that waits for background work reports one result per stretch,
+ * each with its own turns. Cost is a running total, so only the last one counts.
+ */
+export function countTurns(events: any[]): number {
+  return events.filter((e) => e?.type === "result").reduce((n, e) => n + (e.num_turns ?? 0), 0);
+}
+
+/**
  * Usage of a run that was killed before its `result` event, from the messages it streamed.
  * One message spans several events that repeat its usage, so each message id counts once.
  */

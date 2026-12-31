@@ -14,7 +14,8 @@ A gap is blocking when any of these is true:
 3. A declared artifact is missing.
 4. A test this feature added fails, or a test that passed before it now fails.
 5. The evidence passes but the constraint can still be false, because the
-   evidence covers less than the statement says.
+   evidence covers less than the statement says. Noting the limit does not close
+   the gap: only the person's `**Agreed:**` to that exact limit does.
 6. A `// Satisfies:` comment is false for the code it sits on.
 
 Everything else is non-blocking: a partial GOAL, missing docs or ops, an
