@@ -11,8 +11,8 @@
   },
   {
     "path": "install/commands/m-quick.md",
-    "sha256": "52c40d339cc898ebc30d223310cd711014388bbbc9f65d2d1c06f07ceda5f54a",
-    "bytes": 8930
+    "sha256": "5abcbe153b8775ef6ccfe02aff06ba8b591298d888e5a77909ae94fdb947631b",
+    "bytes": 9049
   },
   {
     "path": "install/commands/m-solve.md",
@@ -41,13 +41,13 @@
   },
   {
     "path": "install/commands/m3-anchor.md",
-    "sha256": "600f18c6ed48522f1234367d860d18799021b9de4621bfec7e52dd654f5cc4d1",
-    "bytes": 15380
+    "sha256": "e1b9e3a2f90db3ef21d4cf4e7422d34786061a7b6c3bd4d92f3af266e4bec54e",
+    "bytes": 17549
   },
   {
     "path": "install/commands/m4-generate.md",
-    "sha256": "c32f54d04126c71883945c273d432f3cb39e18cddb77bc140a02d44593aca861",
-    "bytes": 18782
+    "sha256": "48cb8ccf5713fe9cfbacdd606ef2e25b61f6496e6e4bd3232d2acd371ab54975",
+    "bytes": 19825
   },
   {
     "path": "install/commands/m4-prd.md",
@@ -61,8 +61,8 @@
   },
   {
     "path": "install/commands/m5-verify.md",
-    "sha256": "9d55954958343c12e4ba30cbaf5b232fe296d6d943f4c0cf8ab4ac2250660281",
-    "bytes": 16793
+    "sha256": "9ef286992808bec68e5e1f39d5299dfd83721a5511f87af20fc0519d28562f98",
+    "bytes": 17440
   },
   {
     "path": "install/commands/m6-integrate.md",

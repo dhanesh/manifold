@@ -22,8 +22,11 @@ Generate all artifact types from the constraint manifold in a single coordinated
 ## Usage
 
 ```
-/manifold:m4-generate <feature-name> [--option=<A|B|C>] [--artifacts=<list>] [--prd] [--stories]
+/manifold:m4-generate <feature-name> [--option=<A|B|C>] [--artifacts=<list>] [--gaps] [--prd] [--stories]
 ```
+
+`--gaps` closes what m5 found: each blocking gap in `.manifold/<feature>.verify.json`
+is one task. Phase `GENERATED` is expected, and the chosen option stays.
 
 ### PM-Focused Flags
 
@@ -67,8 +70,8 @@ only when it earns its own context.
 | Review the whole diff | **one reviewer subagent**, read-only | Independence: it judges the work without seeing how it was produced |
 | Research that reads far more than it returns (roughly 20k+ tokens of code, logs, or docs) | **read-only subagent**, optional | Its reading is discarded; it returns only conclusions with `file:line` |
 
-Brief every subagent by **path**, not by pasted content. Give the reviewer the
-most capable model available.
+Brief every subagent by **path**, not by pasted content. The reviewer uses this
+session's model unless the user asks for another.
 
 ## Example
 
@@ -86,7 +89,7 @@ ARTIFACTS CREATED:
 ├── ops/runbooks/payment-retry-{queue-overflow,success-drop,rollback}.md
 └── ops/dashboards/payment-retry.json, ops/alerts/payment-retry.yaml
 
-INDEPENDENT REVIEW: APPROVED (1 round)
+INDEPENDENT REVIEW: APPROVED (1 round) | BLOCKING GAPS: 0
 Total: 15 artifacts | Next: /manifold:m5-verify payment-retry
 ```
 
@@ -166,7 +169,7 @@ Before generating, check existing patterns, install script, entry points, and bu
 **Rules:**
 - Every required truth MUST have at least one evidence item
 - Invariant constraints (via `maps_to`) MUST have `test_passes` evidence
-- All evidence starts with `"status": "PENDING"` -- verification updates status later
+- All evidence starts with `"status": "PENDING"`. Phase 3 runs it and records the result; m5 runs it again
 - Evidence paths must be relative to project root
 
 ### Constraint Evidence (verified_by)
@@ -264,9 +267,9 @@ more than tokens.
 
 ### Phase 0: Setup Gate
 
-1. Confirm the manifold is at phase `ANCHORED` with required truths present.
-2. Confirm the working branch is NOT `main` / `master`. If it is, offer to
-   create a feature branch via `AskUserQuestion` and STOP until the user agrees.
+1. Confirm the manifold is at phase `ANCHORED` (`GENERATED` with `--gaps`) with
+   required truths present.
+2. Confirm the branch is NOT `main` / `master`. If it is, offer a feature branch via `AskUserQuestion` and STOP until the user agrees.
 3. Run the STEP 0-A and STEP 0-B checks above (binding constraint; parallel-execution opt-in).
 
 Before generating, record `BASE_SHA = $(git rev-parse HEAD)` — the reviewer
@@ -282,7 +285,9 @@ commit before this feature's first generation commit instead.
 5. Select the solution option (from `--option`, or prompt via `AskUserQuestion`).
 6. Group the required truths + artifact map into cohesive TASKS — typically one
    task per artifact group (e.g. "implement IdempotencyService + tests —
-   satisfies B1, RT-2"). Order tasks by binding-constraint priority.
+   satisfies B1, RT-2"). Order tasks by binding-constraint priority. Every path
+   in an RT's `**Covers:**` list and every evidence item belongs to a task. If an
+   RT says "all" or "every" and has no list, build it from disk now.
 7. Display the task checklist and track it in TodoWrite.
 8. If `--prd` is set, read `install/commands/m4-prd.md`; if `--stories` is set,
    read `install/commands/m4-stories.md`. These run after the task loop.
@@ -329,41 +334,46 @@ If you cannot proceed, or a constraint cannot be fully covered, ask via
 6. **Integration** — artifacts wire together; naming, types, and signatures agree
    across tasks; no duplicated logic
 
-### Phase 3: Independent Review
+### Phase 3: Close Blocking Gaps
 
-13. Run the full test suite once.
-14. Dispatch ONE reviewer subagent with a read-only agent type (e.g. `Explore`),
+Read [`references/blocking-gaps.md`](references/blocking-gaps.md). m5 applies
+the same definition, so a gap you leave here is one m5 will report.
+
+13. **Prove it.** Fill the `evidence` arrays, then run the full test suite and
+    `manifold verify <feature> --verify-evidence --execute` (`test_runner` must be
+    set in `.manifold/config.json`; add it if missing). Record each item's status
+    from what you saw. A truth is `SATISFIED` only if no constraint it maps to could still be false with this evidence passing.
+14. **Review it.** Dispatch ONE reviewer subagent with a read-only agent type (e.g. `Explore`),
     so it cannot edit what it judges. Its prompt contains: the paths
-    `.manifold/<feature>.json` and `.manifold/<feature>.md`, the range
-    `BASE_SHA..HEAD`, the Review Checklist above, and this contract — "Check every
-    constraint, invariants first, against its full statement. List issues as
-    `Critical:`, `Important:`, or `Minor:` with file, line, and constraint ID.
-    End with exactly one line: `REVIEW: APPROVED` (no Critical or Important
+    `.manifold/<feature>.json`, `.manifold/<feature>.md` and `blocking-gaps.md`, the
+    range `BASE_SHA..HEAD`, the Review Checklist above, and this contract — "Check
+    every constraint, invariants first, against its full statement, and every
+    `Covers:` path, including files the diff does not touch. Try to break each one:
+    run or trace a case the tests leave out. Passing evidence can be
+    narrower than its constraint: a case in scope that no test asserts is Critical, even if the code
+    looks right. For each test file, match its `Satisfies:` IDs to tests. Give one line per
+    constraint: the case you tried and your verdict. List issues as `Critical:` (every blocking gap),
+    `Important:`, or `Minor:` with file, line, and constraint ID. End with exactly one line: `REVIEW: APPROVED` (no Critical or Important
     issues) or `REVIEW: CHANGES_REQUESTED`." Do NOT describe your approach or
     say which parts you believe are correct.
-    If your agent has no subagents, do this as a separate pass, re-reading the
-    constraints and the diff from disk.
-15. On `CHANGES_REQUESTED`, confirm each finding in the code, fix Critical and
-    Important issues here in the main loop, re-run the affected tests, and
-    commit. Then have a reviewer re-check only those findings and the fix diff.
-    If still `CHANGES_REQUESTED` after 3 rounds, escalate to the user via
-    `AskUserQuestion`. After the last fix, run the full suite once more.
+    With no subagents, do this as a separate pass, re-reading from disk.
+15. **Fix it.** On `CHANGES_REQUESTED` or a failed evidence item, confirm each
+    finding in the code, fix Critical and Important issues here in the main loop,
+    re-run the affected tests, and commit. Then repeat steps 13 and 14 with a new
+    reviewer and the same full scope, adding the earlier findings to confirm. Stop at
+    `APPROVED` or after 3 rounds, and report any fix no reviewer saw as unreviewed.
+16. **Ask about the rest** via `AskUserQuestion`, one gap at a time: a review only
+    a person can do, evidence that cannot pass yet, or a gap open after 3 rounds.
+    With no answer, the gap stays blocking.
 
 ### Phase 4: Finalization
 
-16. **Update manifold** with generation tracking (artifacts, coverage) in
-    `.manifold/<feature>.json`.
-17. **Populate `evidence` arrays** on all required truths with concrete items.
-18. **Immediate evidence validation** — check what CAN be verified now:
-    - `file_exists`: check the file exists on disk; if missing, flag GENERATION_FAILED.
-    - `content_match`: grep the pattern; if no match, flag CONTENT_MISMATCH.
-    - `test_passes` / `manual_review`: leave as PENDING (m5's job).
-19. **Set `artifact_class`** on every artifact (`substantive` or `structural`).
-20. **Verify invariant evidence**: ensure at least one `test_passes` evidence
-    exists via the RT `maps_to` chain or `verified_by`.
-21. Set phase to `GENERATED`.
-22. Run `manifold validate <feature>` and fix errors.
-23. Display the coverage summary; end with the suggested next command
+17. **Update manifold** with generation tracking (artifacts, coverage) in
+    `.manifold/<feature>.json`, with `artifact_class` on every artifact.
+18. Set phase to `GENERATED`.
+19. Run `manifold validate <feature>` and fix errors.
+20. Display the coverage summary with `BLOCKING GAPS: <n>`, counted as
+    `blocking-gaps.md` says, naming each and what it needs. End with the suggested next command
     `/manifold:m5-verify <feature>`. Do NOT auto-advance to m5.
 
 ## Red Flags
@@ -373,7 +383,7 @@ If you cannot proceed, or a constraint cannot be fully covered, ask via
 | "I'll dispatch a generator per task to keep context clean" | Each one re-reads the manifold and code. Generate in the main loop; state is on disk if context compacts. |
 | "I checked every task myself, skip the reviewer" | Self-checks share your blind spots. The independent review is required. |
 | "The reviewer only needs a summary" | Give it paths and the diff range. A summary hides what you missed. |
-| "Only Minor issues — but also one Important — ship it" | Critical and Important issues must be fixed and re-checked. |
+| "m5 will catch it" | m5 only reports. A gap you know about is yours to close now. |
 | "Generating on `main` is fine this once" | Never. Create a feature branch first. |
 
 ## User Interaction (MANDATORY)

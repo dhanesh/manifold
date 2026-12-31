@@ -225,7 +225,7 @@ When this command is invoked:
    - Categorize as invariant/boundary/goal
    - Skip tension analysis
 4. Generate code and minimal tests
-5. Run verification checks
+5. Run verification checks. Fix what fails and re-run until every key constraint passes; if one cannot, report it as an open gap, not as complete
 6. Create minimal manifold file with `mode: light`
 7. **Run `manifold validate <feature>`** — the light-mode manifold must pass schema validation before displaying results. Fix any errors; do not display the confirmation summary until validation passes.
 8. Display completion summary

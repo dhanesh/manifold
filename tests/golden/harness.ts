@@ -31,9 +31,10 @@ import { parse as parseYaml } from "yaml";
 import { extractSignature, type Signature } from "./signature";
 import { compareSignatures, type Diff, type ToleranceMap } from "./compare";
 import {
-  extractUsage, findResult, parseEvents, partialUsage, satisfiedConstraints,
-  type RunUsage, type Satisfied,
+  extractUsage, findResult, countTurns, parseEvents, partialUsage, satisfiedConstraints, blockingGaps, whoClosed,
+  type Closed, type RunUsage, type Satisfied,
 } from "./usage";
+import { STAND_IN_MAX_USD, readLog, spent, type Answer, type Basis } from "./stand-in";
 
 const repoRoot = resolve(import.meta.dir, "../..");
 const fixturesDir = join(repoRoot, "tests/golden/fixtures");
@@ -82,6 +83,29 @@ would normally delegate to the user:
    and \`.manifold/<feature>.md\` on disk. Narrating the work without writing
    it fails the regression check.
 `.trim();
+
+/** Used with --brief, when a stand-in answers questions as the person would. */
+const STAND_IN_SYSTEM_APPEND = `
+BENCHMARK RUN. The user is available only through AskUserQuestion, and answers there.
+Ask whatever the skill says to ask. Nobody replies to questions written in your text.
+Follow the answers. If the user says they cannot answer, do not assume: record it as open.
+The current working directory is the target: generate artifacts in place. It is an
+isolated sandbox, so ONE_WAY steps inside it need no question.
+Always write \`.manifold/<feature>.json\` and \`.manifold/<feature>.md\` to disk, with the
+phase field advanced. Narrating the work without writing it fails the run.
+`.trim();
+
+/**
+ * With answers m4 has more to do, and it used 49 of its 60 minutes and $12.95 without them.
+ * The early phases never came near their caps, so the whole run still stops at $31.
+ */
+const STAND_IN_LIMITS: Record<string, Partial<PhaseSpec>> = {
+  m1: { maxUsd: 3, timeoutMs: 900_000 },
+  m2: { maxUsd: 2, timeoutMs: 900_000 },
+  m3: { maxUsd: 2.5, timeoutMs: 900_000 },
+  m4: { maxUsd: 17, timeoutMs: 4_800_000 },
+  m5: { maxUsd: 3.5, timeoutMs: 900_000 },
+};
 
 interface FixtureSpec {
   feature: string;
@@ -177,6 +201,8 @@ interface PhaseResult {
   gaps_found?: boolean;
   // m5 only: constraints its report calls satisfied.
   satisfied?: Satisfied;
+  // m5 only: the number to drive to zero.
+  blocking_gaps?: number;
 }
 
 interface HarnessRun {
@@ -188,6 +214,8 @@ interface HarnessRun {
   phases: PhaseResult[];
   signature: Signature | null;
   diffs: Diff[] | null;
+  /** Answers from the stand-in, and what they cost. Its cost is part of total_cost_usd. */
+  stand_in?: { cost_usd: number; answers: Record<Basis, number>; closed: Closed | null };
   total_cost_usd: number;
   total_duration_ms: number;
   sandbox_kept: boolean;
@@ -199,7 +227,9 @@ async function runPhase(
   outcome: string,
   sandbox: string,
   model: string,
-  pluginDir: string
+  pluginDir: string,
+  transcript: string | null,
+  standIn: { brief: string; log: string } | null
 ): Promise<PhaseResult> {
   const prompt = spec.prompt(feature, outcome);
   const args = [
@@ -208,11 +238,32 @@ async function runPhase(
     "--verbose",
     "--plugin-dir", pluginDir,
     "--dangerously-skip-permissions",
+    // Permission prompts are off, so keep the person's own connectors out of reach.
+    "--strict-mcp-config",
     "--no-session-persistence",
     "--max-budget-usd", String(spec.maxUsd),
     "--model", model,
-    "--disallowedTools", "AskUserQuestion",
-    "--append-system-prompt", HARNESS_SYSTEM_APPEND,
+    ...(standIn
+      ? [
+          // Without a prompt host, `claude -p` drops AskUserQuestion. The hook answers before the
+          // host is asked, and if the hook breaks the question fails instead of waiting.
+          "--permission-prompt-tool", "stdio",
+          "--settings", JSON.stringify({
+            hooks: {
+              PreToolUse: [{
+                matcher: "AskUserQuestion",
+                hooks: [{
+                  type: "command",
+                  command: ["bun", join(repoRoot, "tests/golden/stand-in.ts"), standIn.brief, standIn.log, spec.name].map(shellQuote).join(" "),
+                  timeout: 240,
+                  onFailure: "block",
+                }],
+              }],
+            },
+          }),
+          "--append-system-prompt", STAND_IN_SYSTEM_APPEND,
+        ]
+      : ["--disallowedTools", "AskUserQuestion", "--append-system-prompt", HARNESS_SYSTEM_APPEND]),
   ];
 
   const started = Date.now();
@@ -233,6 +284,9 @@ async function runPhase(
   await proc.exited;
   clearTimeout(timeout);
   const duration_ms = Date.now() - started;
+
+  // Sessions are not persisted, so this is the only record of what a reviewer flagged.
+  if (transcript) writeFileSync(transcript, stdout);
 
   const events = parseEvents(stdout);
   const parsed = findResult(events);
@@ -272,9 +326,12 @@ async function runPhase(
     !phase_advanced && report !== null && existsSync(report) && statSync(report).mtimeMs >= started - 1000; // file clocks are coarse
   const postConditionFailed = !isError && !phase_advanced && !gaps_found;
   let satisfied: Satisfied | undefined;
+  let blocking_gaps: number | undefined;
   if (phase_advanced || gaps_found) {
     try {
-      satisfied = report ? satisfiedConstraints(JSON.parse(readFileSync(report, "utf-8"))) : undefined;
+      const parsedReport = report ? JSON.parse(readFileSync(report, "utf-8")) : undefined;
+      satisfied = satisfiedConstraints(parsedReport);
+      blocking_gaps = blockingGaps(parsedReport);
     } catch {}
   }
   return {
@@ -282,9 +339,10 @@ async function runPhase(
     success: !isError && (phase_advanced || gaps_found),
     gaps_found,
     satisfied,
+    blocking_gaps,
     cost_usd: parsed.total_cost_usd ?? 0,
-    duration_ms: parsed.duration_ms ?? duration_ms,
-    num_turns: parsed.num_turns ?? 0,
+    duration_ms, // wall time: it includes waiting for background work, which results leave out
+    num_turns: countTurns(events),
     usage: extractUsage(parsed),
     result: typeof parsed.result === "string" ? parsed.result.slice(0, 2000) : "",
     error: isError
@@ -299,6 +357,12 @@ async function runPhase(
 
 function loadFixture(feature: string): FixtureSpec {
   const path = join(fixturesDir, `${feature}.yaml`);
+  // Eval features have an outcome but no golden: they are run for their gaps, not their shape.
+  const evalPath = join(repoRoot, "tests/evals", feature, "ground-truth.json");
+  if (!existsSync(path) && existsSync(evalPath)) {
+    const { outcome } = JSON.parse(readFileSync(evalPath, "utf-8"));
+    return { feature, outcome };
+  }
   if (!existsSync(path)) throw new Error(`Fixture not found: ${path}`);
   const parsed = parseYaml(readFileSync(path, "utf-8")) as FixtureSpec;
   if (!parsed.outcome) throw new Error(`Fixture missing required 'outcome': ${path}`);
@@ -314,7 +378,7 @@ function loadGolden(feature: string): Signature | null {
 function parseArgs(argv: string[]) {
   const feature = argv[2];
   if (!feature || feature.startsWith("--")) {
-    throw new Error("usage: bun tests/golden/harness.ts <fixture> [--phases m0,m1] [--budget N] [--keep-sandbox] [--sandbox <dir>] [--model id] [--plugin-dir <dir>] [--out path]");
+    throw new Error("usage: bun tests/golden/harness.ts <fixture> [--phases m0,m1] [--budget N] [--keep-sandbox] [--sandbox <dir>] [--model id] [--plugin-dir <dir>] [--out path] [--brief <file>]");
   }
   const opts = {
     feature,
@@ -323,6 +387,8 @@ function parseArgs(argv: string[]) {
     keepSandbox: false,
     sandbox: null as string | null,
     out: null as string | null,
+    // A product brief: a stand-in answers the run's questions from it.
+    brief: null as string | null,
     model: "claude-opus-4-7",
     // Point at another checkout's plugin/ to score a different version of the skills.
     pluginDir: join(repoRoot, "plugin"),
@@ -336,6 +402,7 @@ function parseArgs(argv: string[]) {
     else if (a === "--model") opts.model = argv[++i];
     else if (a === "--plugin-dir") opts.pluginDir = resolve(argv[++i]);
     else if (a === "--out") opts.out = argv[++i];
+    else if (a === "--brief") opts.brief = resolve(argv[++i]);
   }
   return opts;
 }
@@ -343,13 +410,15 @@ function parseArgs(argv: string[]) {
 async function main() {
   const opts = parseArgs(process.argv);
   const fixture = loadFixture(opts.feature);
-  const phases = opts.phases
-    ? PHASES.filter((p) => opts.phases!.includes(p.name))
-    : PHASES;
+  if (opts.brief && !existsSync(opts.brief)) throw new Error(`--brief not found: ${opts.brief}`);
+  if (opts.brief && !opts.out) throw new Error("--brief needs --out, which is where the answers are logged");
+  const phases = PHASES
+    .filter((p) => !opts.phases || opts.phases.includes(p.name))
+    .map((p) => (opts.brief ? { ...p, ...STAND_IN_LIMITS[p.name] } : p));
 
   if (phases.length === 0) throw new Error(`No phases matched --phases=${opts.phases?.join(",")}`);
 
-  const projectedCost = phases.reduce((s, p) => s + p.maxUsd, 0);
+  const projectedCost = phases.reduce((s, p) => s + p.maxUsd, 0) + (opts.brief ? STAND_IN_MAX_USD : 0);
   if (projectedCost > opts.budget) {
     throw new Error(
       `Projected worst-case cost ${projectedCost.toFixed(2)} exceeds --budget ${opts.budget}.\n` +
@@ -382,14 +451,17 @@ async function main() {
 
   const results: PhaseResult[] = [];
   const runStart = Date.now();
+  if (opts.out) mkdirSync(resolve(opts.out, ".."), { recursive: true });
+  const standIn = opts.brief ? { brief: opts.brief, log: resolve(`${opts.out!.replace(/\.json$/, "")}.answers.jsonl`) } : null;
   for (const spec of phases) {
+    const transcript = opts.out ? `${opts.out.replace(/\.json$/, "")}.${spec.name}.jsonl` : null;
     process.stdout.write(`  ${spec.name} … `);
-    const r = await runPhase(spec, fixture.feature, fixture.outcome, sandbox, opts.model, opts.pluginDir);
+    const r = await runPhase(spec, fixture.feature, fixture.outcome, sandbox, opts.model, opts.pluginDir, transcript, standIn);
     results.push(r);
     const status = r.success ? "ok  " : "FAIL";
     const phaseInfo = r.observed_phase ? ` phase=${r.observed_phase}` : "";
     const cost = r.cost_known === false ? "unknown" : `$${r.cost_usd.toFixed(3)}`;
-    const gaps = r.gaps_found ? " (gaps found)" : "";
+    const gaps = r.phase === "m5" ? ` blocking_gaps=${r.blocking_gaps ?? "unknown"}` : "";
     console.log(`${status}  cost=${cost}  dur=${(r.duration_ms / 1000).toFixed(1)}s  turns=${r.num_turns}  subagents=${r.usage?.subagents ?? "?"}${phaseInfo}${gaps}`);
     if (!r.success) {
       console.log(`      error: ${r.error}`);
@@ -401,9 +473,27 @@ async function main() {
   let signature: Signature | null = null;
   let diffs: Diff[] | null = null;
   if (existsSync(join(manifoldDir, `${fixture.feature}.json`))) {
-    signature = extractSignature(manifoldDir, fixture.feature, fixture.must_have_keywords ?? []);
-    const golden = loadGolden(fixture.feature);
-    if (golden) diffs = compareSignatures(golden, signature, fixture.tolerance ?? {});
+    // The phases are already paid for: a manifold too broken to score must not lose their record.
+    try {
+      signature = extractSignature(manifoldDir, fixture.feature, fixture.must_have_keywords ?? []);
+      const golden = loadGolden(fixture.feature);
+      if (golden) diffs = compareSignatures(golden, signature, fixture.tolerance ?? {});
+    } catch (err) {
+      console.error(`Could not score the manifold: ${err}`);
+    }
+  }
+
+  let stand_in: HarnessRun["stand_in"];
+  if (standIn) {
+    const log = readLog(standIn.log);
+    const answers: Record<Basis, number> = { brief: 0, judgement: 0, not_covered: 0 };
+    for (const a of log.flatMap((e) => e.answers ?? []) as Answer[]) answers[a.basis]++;
+    let closed: Closed | null = null;
+    try {
+      const file = (ext: string) => readFileSync(join(manifoldDir, fixture.feature + ext), "utf-8");
+      closed = whoClosed(JSON.parse(file(".json")), file(".md"), JSON.parse(file(".verify.json")));
+    } catch {}
+    stand_in = { cost_usd: spent(log), answers, closed };
   }
 
   const run: HarnessRun = {
@@ -415,13 +505,22 @@ async function main() {
     phases: results,
     signature,
     diffs,
-    total_cost_usd: results.reduce((s, r) => s + r.cost_usd, 0),
+    stand_in,
+    total_cost_usd: results.reduce((s, r) => s + r.cost_usd, 0) + (stand_in?.cost_usd ?? 0),
     total_duration_ms: Date.now() - runStart,
     sandbox_kept: opts.keepSandbox,
   };
 
   console.log();
   console.log(`Total cost:     $${run.total_cost_usd.toFixed(3)}`);
+  if (stand_in) {
+    const { answers: a, closed: c } = stand_in;
+    console.log(`Stand-in:       $${stand_in.cost_usd.toFixed(3)} of the total. Answers: ${a.brief} from the brief, ${a.judgement} by judgement, ${a.not_covered} left open`);
+    if (c) {
+      const list = (ids: string[]) => `${ids.length}${ids.length ? ` (${ids.join(", ")})` : ""}`;
+      console.log(`Truths closed:  by work ${list(c.by_work)}; with an answer on record ${list(c.by_answer)}; still open ${list(c.open)}`);
+    }
+  }
   console.log(`Total duration: ${(run.total_duration_ms / 1000).toFixed(1)}s`);
   if (signature) {
     console.log(`Signature:      phase=${signature.phase}  constraints=${signature.constraints.total}  tensions=${signature.tensions.total}  RTs=${signature.anchors.required_truths_total}`);
@@ -441,7 +540,6 @@ async function main() {
   }
 
   if (opts.out) {
-    mkdirSync(resolve(opts.out, ".."), { recursive: true });
     writeFileSync(opts.out, JSON.stringify(run, null, 2) + "\n");
     console.log(`\nWrote run record to ${opts.out}`);
   }

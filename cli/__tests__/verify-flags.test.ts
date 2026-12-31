@@ -204,6 +204,120 @@ test('my important test', () => {
 });
 
 // ============================================================
+// A test that fails is a gap, not a pending item
+// Satisfies: zero-blocking-gaps T1
+// ============================================================
+
+describe('executed test evidence', () => {
+  const run = (test_name: string, config = loadConfig(TEST_DIR)) =>
+    verifyAllEvidence(
+      [{ type: 'test_passes', path: 'mix.test.ts', status: 'PENDING', test_name }],
+      {
+        executeTests: true,
+        config,
+        projectRoot: TEST_DIR,
+      }
+    );
+
+  beforeEach(() => {
+    writeFileSync(join(MANIFOLD_DIR, 'config.json'), JSON.stringify({ test_runner: 'bun test' }));
+    writeFileSync(
+      join(TEST_DIR, 'mix.test.ts'),
+      `import { test, expect } from 'bun:test';
+test('good (B1)', () => expect(1).toBe(1));
+test('bad', () => expect(1).toBe(2));
+`
+    );
+  });
+
+  // @constraint T1
+  test('a failing test counts as failed', async () => {
+    expect(await run('bad')).toMatchObject({ verified: 0, failed: 1, pending: 0 });
+  });
+
+  // @constraint T1
+  test('an old STALE label does not excuse a test that fails now', async () => {
+    const report = await verifyAllEvidence(
+      [{ type: 'test_passes', path: 'mix.test.ts', status: 'STALE', test_name: 'bad' }],
+      { executeTests: true, config: loadConfig(TEST_DIR), projectRoot: TEST_DIR }
+    );
+    expect(report).toMatchObject({ failed: 1, stale: 0 });
+  });
+
+  // @constraint T1
+  test('a test that does not exist counts as failed', async () => {
+    expect(await run('never written')).toMatchObject({ verified: 0, failed: 1, pending: 0 });
+  });
+
+  // @constraint T1
+  test('a passing test is not blamed for a failing neighbour in its file', async () => {
+    expect(await run('good (B1)')).toMatchObject({ verified: 1, failed: 0, pending: 0 });
+  });
+
+  // @constraint T1
+  test('without a runner nothing ran, so the evidence stays pending', async () => {
+    const report = await run('good (B1)', {});
+    expect(report).toMatchObject({ verified: 0, failed: 0, pending: 1 });
+    expect(report.results[0].message).toContain('test_runner');
+  });
+
+  // @constraint T1
+  test('finding a test by name does not clear a recorded failure', async () => {
+    const report = await verifyAllEvidence(
+      [{ type: 'test_passes', path: 'mix.test.ts', status: 'FAILED', test_name: 'bad' }],
+      { runTests: true, projectRoot: TEST_DIR }
+    );
+    expect(report).toMatchObject({ verified: 0, failed: 1 });
+  });
+
+  // @constraint T1
+  test('manifold verify --execute exits 2 when a test fails', () => {
+    writeFileSync(
+      join(MANIFOLD_DIR, 'x.json'),
+      JSON.stringify({
+        schema_version: 3,
+        feature: 'x',
+        phase: 'GENERATED',
+        constraints: {
+          business: [{ id: 'B1', type: 'invariant' }],
+          technical: [],
+          user_experience: [],
+          security: [],
+          operational: [],
+        },
+        tensions: [],
+        anchors: {
+          required_truths: [
+            {
+              id: 'RT-1',
+              status: 'NOT_SATISFIED',
+              maps_to: ['B1'],
+              evidence: [
+                {
+                  id: 'E1',
+                  type: 'test_passes',
+                  path: 'mix.test.ts',
+                  test_name: 'bad',
+                  status: 'PENDING',
+                },
+              ],
+            },
+          ],
+        },
+        convergence: { status: 'NOT_STARTED' },
+      })
+    );
+    writeFileSync(join(MANIFOLD_DIR, 'x.md'), '# x\n\n## Outcome\no\n');
+    const cli = join(import.meta.dir, '..', 'index.ts');
+    const proc = Bun.spawnSync(['bun', cli, 'verify', 'x', '--verify-evidence', '--execute'], {
+      cwd: TEST_DIR,
+    });
+    expect(proc.stdout.toString()).toContain('1 failed');
+    expect(proc.exitCode).toBe(2);
+  });
+});
+
+// ============================================================
 // normalizeEvidence Tests
 // ============================================================
 

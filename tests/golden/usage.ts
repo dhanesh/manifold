@@ -32,6 +32,14 @@ export function findResult(events: any[]): any | null {
 }
 
 /**
+ * Turns of the whole run. A run that waits for background work reports one result per stretch,
+ * each with its own turns. Cost is a running total, so only the last one counts.
+ */
+export function countTurns(events: any[]): number {
+  return events.filter((e) => e?.type === "result").reduce((n, e) => n + (e.num_turns ?? 0), 0);
+}
+
+/**
  * Usage of a run that was killed before its `result` event, from the messages it streamed.
  * One message spans several events that repeat its usage, so each message id counts once.
  */
@@ -76,6 +84,16 @@ export function satisfiedConstraints(report: any): Satisfied | undefined {
   };
 }
 
+/** Blocking gaps left at the end of the run. Undefined when the report does not say. */
+export function blockingGaps(report: any): number | undefined {
+  const v = report?.verification ?? report;
+  const n = v?.blocking_gaps ?? report?.blocking_gaps;
+  if (typeof n === "number") return n;
+  const gaps = v?.gaps;
+  if (!Array.isArray(gaps) || gaps.some((g) => typeof g?.blocking !== "boolean")) return undefined;
+  return gaps.filter((g) => g.blocking).length;
+}
+
 /** `modelUsage` covers subagents; the top-level `usage` may not, so it is not used. */
 export function extractUsage(parsed: any): RunUsage | undefined {
   if (!parsed?.modelUsage) return undefined;
@@ -92,4 +110,36 @@ export function extractUsage(parsed: any): RunUsage | undefined {
     total.output_tokens += m.outputTokens ?? 0;
   }
   return total;
+}
+
+export interface Closed {
+  /** Required truths closed with a recorded answer from the person (`**Agreed:**`, or a review they gave). */
+  by_answer: string[];
+  /** Required truths closed with no answer recorded under them. */
+  by_work: string[];
+  open: string[];
+}
+
+/** Who closed each required truth. A blocking gap that names the truth or its constraint keeps it open. */
+export function whoClosed(manifold: any, markdown: string, report: any): Closed {
+  const gaps = (report?.verification?.gaps ?? report?.gaps ?? []).filter((g: any) => g?.blocking);
+  const named = new Set(
+    gaps.flatMap((g: any) => `${g.constraint} ${g.required_truth ?? ""} ${g.fails}`.match(/\b(RT-[\d.]*\d|[A-Z]+\d+)\b/g) ?? [])
+  );
+  const sections = new Map<string, string>();
+  for (const part of markdown.split(/^(?=#{2,6} )/m)) {
+    const id = part.match(/^#+ +(RT-[\d.]*\d)/)?.[1];
+    if (id) sections.set(id, part);
+  }
+  const closed: Closed = { by_answer: [], by_work: [], open: [] };
+  const visit = (rt: any) => {
+    const evidence = Array.isArray(rt.evidence) ? rt.evidence : [];
+    const isOpen = rt.status !== "SATISFIED" || [rt.id, ...(rt.maps_to ?? [])].some((id) => named.has(id));
+    const answered =
+      /\*\*Agreed:\*\*/.test(sections.get(rt.id) ?? "") || evidence.some((e: any) => e?.type === "manual_review");
+    closed[isOpen ? "open" : answered ? "by_answer" : "by_work"].push(rt.id);
+    for (const child of rt.children ?? []) if (typeof child === "object") visit(child);
+  };
+  for (const rt of manifold?.anchors?.required_truths ?? []) visit(rt);
+  return closed;
 }
